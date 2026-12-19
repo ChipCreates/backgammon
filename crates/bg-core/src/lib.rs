@@ -25,6 +25,7 @@ pub mod moves;
 pub mod player;
 pub mod position;
 pub mod rng;
+pub mod score;
 
 pub use dice::{is_double, roll_die, roll_pair};
 
@@ -32,3 +33,4 @@ pub use generate::{apply_move, apply_play, legal_next_moves, legal_plays, DiceRe
 pub use moves::{legal_moves, Location, Move};
 pub use player::Player;
 pub use position::{Cube, Position, PositionError};
+pub use score::{finished_winner, game_points, multiplier};
