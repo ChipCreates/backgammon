@@ -1,0 +1,8 @@
+# Pinned toolchain. Verified 2026-12-19 via `rustc --version` (1.99.1) and
+# `rustup toolchain list` (stable is active and reports 1.99.1).
+# Do not bump without re-running the full verification suite: PRNG
+# determinism and the wasm ABI depend on it.
+[toolchain]
+channel = "1.99.1"
+components = ["rustfmt", "clippy"]
+targets = ["wasm32-unknown-unknown"]
