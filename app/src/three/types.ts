@@ -1,5 +1,5 @@
 /**
- * Public contract for the Tavla 3D scene (docs/3d-art-direction.md §5).
+ * Public contract for the Tabula scene (docs/3d-art-direction.md §5).
  *
  * The DTO shapes mirror the engine's serde JSON (crates/bg-wasm/src/dto.rs):
  * structural types only, so the UI can pass its own `PositionDto`/`MoveDto`

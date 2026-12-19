@@ -8,7 +8,7 @@ import { sanitizeSave, type SaveFile } from './save';
 import type { GameMode, Player } from './types';
 
 /**
- * Multi-table persistence: up to 8 local tables in `tavla3d.tables.v1`.
+ * Multi-table persistence: up to 8 local tables in `tabula.tables.v1`.
  *
  * Each record keeps a lightweight summary (enough to render the Lobby list
  * without restoring wasm) plus the controller's SaveFile (op-log snapshots,
@@ -16,7 +16,7 @@ import type { GameMode, Player } from './types';
  * when `#/table` is visited without a live session or a `?seed=`.
  */
 
-export const TABLES_KEY = 'tavla3d.tables.v1';
+export const TABLES_KEY = 'tabula.tables.v1';
 export const TABLES_VERSION = 1 as const;
 /** Implementation limit (docs/tables-profiles-hardware.md §3.1). */
 export const MAX_TABLES = 8;

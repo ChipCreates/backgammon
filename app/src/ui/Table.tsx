@@ -53,7 +53,7 @@ function Topbar({ variant, camera, sound, mode, target, gameNumber, fixtureLabel
           <Icon name="home" size={18} />
         </a>
         <div className="table-title-block">
-          <h1 className="table-title">Tavla 3D</h1>
+          <h1 className="table-title">Tabula</h1>
           <p className="table-sub" title={fixtureLabel !== null ? `Test fixture: ${fixtureLabel}` : undefined}>
             {fixtureLabel !== null ? `Test fixture: ${fixtureLabel} · ` : ''}
             {modeLabel} · Match to {target} · Game {gameNumber}

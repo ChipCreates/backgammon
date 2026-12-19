@@ -565,7 +565,7 @@ export function Lobby({
             </article>
 
             <div className="lobby-meta mono" aria-hidden="true">
-              <span>TAVLA 3D</span>
+              <span>TABULA</span>
               <span>LOCAL EDITION</span>
             </div>
           </aside>

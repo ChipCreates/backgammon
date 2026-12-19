@@ -8,10 +8,10 @@ interface AboutProps {
 }
 
 const STORE_KEYS: { key: string; what: string }[] = [
-  { key: 'tavla3d.profiles.v1', what: 'Local players and named computer opponents (including the active/default choices).' },
-  { key: 'tavla3d.tables.v1', what: 'Saved tables: captured names/identities, summaries and the wasm save for each game in progress.' },
-  { key: 'tavla3d.results.v1', what: 'The local results ledger behind the leaderboards. Survives terminating tables and reloads.' },
-  { key: 'tavla3d.settings.v1', what: 'Graphics, camera, highlight, dice-animation and sound preferences.' },
+  { key: 'tabula.profiles.v1', what: 'Local players and named computer opponents (including the active/default choices).' },
+  { key: 'tabula.tables.v1', what: 'Saved tables: captured names/identities, summaries and the wasm save for each game in progress.' },
+  { key: 'tabula.results.v1', what: 'The local results ledger behind the leaderboards. Survives terminating tables and reloads.' },
+  { key: 'tabula.settings.v1', what: 'Graphics, camera, highlight, dice-animation and sound preferences.' },
 ];
 
 /**
@@ -48,7 +48,7 @@ export function About({ activeProfileName }: AboutProps) {
                 What this is
               </h2>
               <p className="about-text">
-                Tavla 3D is an offline, local-table backgammon game for the browser. Two people can share the device,
+                Tabula is an offline, local-table backgammon game for the browser. Two people can share the device,
                 or one person can play the casual local computer. Games use the real <code>bg-core</code> rules
                 engine (via WebAssembly), rendered on a Three.js table with Blender-authored models, bakes and
                 photograph-based PBR materials.
@@ -94,7 +94,7 @@ export function About({ activeProfileName }: AboutProps) {
                 What’s local
               </h2>
               <p className="about-text">
-                Names and results live in this browser profile. The storage keys use the <code>tavla3d.*</code> prefix:
+                Names and results live in this browser profile. The storage keys use the <code>tabula.*</code> prefix:
               </p>
               <dl className="about-keys">
                 {STORE_KEYS.map((entry) => (
@@ -105,8 +105,9 @@ export function About({ activeProfileName }: AboutProps) {
                 ))}
               </dl>
               <p className="about-text about-text--small">
-                A legacy single-save key (<code>tavla3d.save.v1</code>) is read only to migrate an older saved match
-                into Local tables and is removed once migrated. Export a backup before clearing browser data; clearing
+                A legacy single-save key (<code>tabula.save.v1</code>) is read only to migrate an older saved match
+                into Local tables and is removed once migrated. Older pre-rename storage keys are migrated once to the
+                current <code>tabula.*</code> keys and removed. Export a backup before clearing browser data; clearing
                 site data in the browser removes everything.
               </p>
               <div className="about-links">

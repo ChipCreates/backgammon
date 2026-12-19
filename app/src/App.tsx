@@ -7,6 +7,7 @@ import { loadResults, saveResults, type ResultsStore } from './game/results';
 import { modeFromQuery, parseQuery, replaceHash, routeHref, targetFromQuery, type AppQuery } from './game/router';
 import { clearSave, loadSave, SAVE_KEY } from './game/save';
 import { generateSeed } from './game/seed';
+import { migrateLegacyStorage } from './game/storageMigration';
 import { DEFAULT_SETTINGS, loadSettings, saveSettings, type Settings as SettingsState } from './game/settings';
 import {
   MAX_TABLES,
@@ -112,7 +113,14 @@ function BootScreen({
  * display, and the documented `?seed=`/`?fixture=` QA seams.
  */
 export default function App() {
-  const bridge = useMemo(() => createWebBridge(), []);
+  // The bridge is created once, above every store's initial state read. The
+  // one-time pre-rename migration runs here so loadProfiles/loadTables/
+  // loadResults/loadSettings/loadSave all see the current canonical keys.
+  const bridge = useMemo(() => {
+    const created = createWebBridge();
+    migrateLegacyStorage(created.storage);
+    return created;
+  }, []);
   const route: Route = useHashRoute();
   const query: AppQuery = useMemo(
     () => parseQuery(typeof window === 'undefined' ? '' : window.location.search),

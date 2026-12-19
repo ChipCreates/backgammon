@@ -1,7 +1,7 @@
 import type { StorageAdapter } from '../platform/bridge';
 import type { CameraPreset } from './types';
 
-export const SETTINGS_KEY = 'tavla3d.settings.v1';
+export const SETTINGS_KEY = 'tabula.settings.v1';
 
 export interface Settings {
   /** Soft contact shadows in the 3D scene. */

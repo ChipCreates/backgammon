@@ -1,5 +1,5 @@
 /**
- * Public entry point for the Tavla 3D scene layer.
+ * Public entry point for the Tabula scene layer.
  *
  * Usage (game-ui):
  *   import { BoardScene, type BoardSceneProps, type CameraPreset } from '../three';

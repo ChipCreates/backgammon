@@ -1,4 +1,5 @@
 import type { StorageAdapter } from '../platform/bridge';
+import { LEGACY_DATA_KEYS } from './storageMigration';
 import { PROFILES_KEY, clearProfiles, sanitizeProfilesStore, saveProfiles, type ProfilesStore } from './profiles';
 import {
   RESULTS_KEY,
@@ -31,9 +32,11 @@ import {
  * dropped with a warning rather than crashing the app.
  */
 
-export const BACKUP_FORMAT = 'tavla3d-backup';
+export const BACKUP_FORMAT = 'tabula-backup';
+/** Pre-rename backups remain importable (data is written under the new keys). */
+export const LEGACY_BACKUP_FORMAT = 'tavla3d-backup';
 export const BACKUP_VERSION = 1 as const;
-export const BACKUP_APP_NAME = 'Tavla 3D';
+export const BACKUP_APP_NAME = 'Tabula';
 
 export interface BackupFile {
   format: typeof BACKUP_FORMAT;
@@ -79,14 +82,14 @@ function isoNow(now: number | string | Date | undefined): string {
   return Number.isFinite(date.getTime()) ? date.toISOString() : new Date().toISOString();
 }
 
-/** Local-date filename: `tavla3d-backup-YYYY-MM-DD.json`. */
+/** Local-date filename: `tabula-backup-YYYY-MM-DD.json`. */
 export function backupFileName(now: number | string | Date = new Date()): string {
   const date = now instanceof Date ? now : new Date(now);
   const valid = Number.isFinite(date.getTime()) ? date : new Date();
   const y = valid.getFullYear();
   const m = String(valid.getMonth() + 1).padStart(2, '0');
   const d = String(valid.getDate()).padStart(2, '0');
-  return `tavla3d-backup-${String(y).padStart(4, '0')}-${m}-${d}.json`;
+  return `tabula-backup-${String(y).padStart(4, '0')}-${m}-${d}.json`;
 }
 
 /** Build the backup object from the current local stores. */
@@ -128,16 +131,17 @@ export function parseBackup(input: string | unknown): ParseBackupResult {
     try {
       raw = JSON.parse(input) as unknown;
     } catch {
-      return { ok: false, error: 'This file is not valid JSON, so it cannot be imported as a Tavla 3D backup.' };
+      return { ok: false, error: 'This file is not valid JSON, so it cannot be imported as a Tabula backup.' };
     }
   }
   if (!isRecord(raw)) {
-    return { ok: false, error: 'This file is not a Tavla 3D backup (expected a JSON object).' };
+    return { ok: false, error: 'This file is not a Tabula backup (expected a JSON object).' };
   }
-  if (raw.format !== BACKUP_FORMAT) {
+  const legacyFormat = raw.format === LEGACY_BACKUP_FORMAT;
+  if (raw.format !== BACKUP_FORMAT && !legacyFormat) {
     return {
       ok: false,
-      error: 'This file is not a Tavla 3D backup. Choose a file exported with “Export backup” on this device.',
+      error: 'This file is not a Tabula backup. Choose a file exported with “Export backup” on this device.',
     };
   }
   if (raw.version !== BACKUP_VERSION) {
@@ -152,6 +156,9 @@ export function parseBackup(input: string | unknown): ParseBackupResult {
   }
 
   const warnings: string[] = [];
+  if (legacyFormat) {
+    warnings.push('This backup was exported before the Tabula rename; its data is imported under the new name.');
+  }
   const profiles = sanitizeProfilesStore(raw.profiles);
   if (profiles === null) {
     return { ok: false, error: 'The backup’s players/opponents data is unreadable, so nothing was imported.' };
@@ -204,8 +211,9 @@ export function parseBackup(input: string | unknown): ParseBackupResult {
 
 /**
  * Replace all local stores with a validated backup payload. Removes the legacy
- * `tavla3d.save.v1` key so it cannot later re-migrate stale data. The caller
- * should reload the app afterwards so every in-memory store/controller resets.
+ * legacy save key so it cannot later re-migrate stale data, and removes all
+ * pre-rename store keys. The caller should reload the app afterwards so every
+ * in-memory store/controller resets.
  */
 export function applyBackup(storage: StorageAdapter, payload: BackupPayload): void {
   saveProfiles(storage, payload.profiles);
@@ -213,6 +221,13 @@ export function applyBackup(storage: StorageAdapter, payload: BackupPayload): vo
   saveResults(storage, payload.results);
   saveSettings(storage, payload.settings);
   clearSave(storage);
+  for (const key of LEGACY_DATA_KEYS) {
+    try {
+      storage.remove(key);
+    } catch {
+      // Legacy cleanup is best-effort; the new stores are already written.
+    }
+  }
 }
 
 /** Keys that hold local user data (included in backup or cleared by reset). */
@@ -226,9 +241,9 @@ export const LOCAL_DATA_KEYS: readonly string[] = [
 
 /**
  * Clear every local store: profiles/opponents, tables, results, settings and
- * the legacy save. The caller should reload afterwards (defaults will be
- * recreated on next load). Storage failures are swallowed; the keys are
- * best-effort removed.
+ * the legacy save, plus any pre-rename store keys still on disk. The caller
+ * should reload afterwards (defaults will be recreated on next load). Storage
+ * failures are swallowed; the keys are best-effort removed.
  */
 export function clearAllLocalData(storage: StorageAdapter): void {
   clearProfiles(storage);
@@ -239,5 +254,12 @@ export function clearAllLocalData(storage: StorageAdapter): void {
     storage.remove(SETTINGS_KEY);
   } catch {
     // Ignore storage failures; the reset remains best-effort.
+  }
+  for (const key of LEGACY_DATA_KEYS) {
+    try {
+      storage.remove(key);
+    } catch {
+      // Legacy cleanup is best-effort; the current stores are already cleared.
+    }
   }
 }

@@ -4,6 +4,7 @@ import {
   BACKUP_APP_NAME,
   BACKUP_FORMAT,
   BACKUP_VERSION,
+  LEGACY_BACKUP_FORMAT,
   LOCAL_DATA_KEYS,
   applyBackup,
   backupFileName,
@@ -18,6 +19,7 @@ import {
 import { PROFILES_KEY, defaultProfilesStore, loadProfiles, saveProfiles } from '../src/game/profiles';
 import { RESULTS_KEY, emptyResultsStore, loadResults, makeResultRecord } from '../src/game/results';
 import { SAVE_KEY } from '../src/game/save';
+import { LEGACY_STORAGE_KEYS } from '../src/game/storageMigration';
 import { DEFAULT_SETTINGS, SETTINGS_KEY, loadSettings } from '../src/game/settings';
 import { TABLES_KEY, emptyTablesStore, loadTables, type TableRecord } from '../src/game/tables';
 
@@ -76,7 +78,7 @@ describe('backup — build / serialize', () => {
   it('serializes to readable pretty JSON ending in a newline and round-trips', () => {
     const text = serializeBackup(sampleBackup());
     expect(text.endsWith('\n')).toBe(true);
-    expect(text).toContain('\n  "format": "tavla3d-backup"');
+    expect(text).toContain('\n  "format": "tabula-backup"');
     expect(JSON.parse(text)).toMatchObject({ format: BACKUP_FORMAT, version: 1 });
   });
 
@@ -87,9 +89,9 @@ describe('backup — build / serialize', () => {
   });
 
   it('builds the local-date backup filename YYYY-MM-DD.json', () => {
-    expect(backupFileName(new Date(2026, 11, 19, 12, 0, 0))).toBe('tavla3d-backup-2026-12-19.json');
-    expect(backupFileName(new Date(2027, 0, 2, 12, 0, 0))).toBe('tavla3d-backup-2027-01-02.json');
-    expect(backupFileName('invalid')).toMatch(/^tavla3d-backup-\d{4}-\d{2}-\d{2}\.json$/);
+    expect(backupFileName(new Date(2026, 11, 19, 12, 0, 0))).toBe('tabula-backup-2026-12-19.json');
+    expect(backupFileName(new Date(2027, 0, 2, 12, 0, 0))).toBe('tabula-backup-2027-01-02.json');
+    expect(backupFileName('invalid')).toMatch(/^tabula-backup-\d{4}-\d{2}-\d{2}\.json$/);
   });
 });
 
@@ -136,11 +138,31 @@ describe('backup — parsing and validation', () => {
   it('rejects foreign files and unsupported versions before touching anything', () => {
     const wrongFormat = parseBackup({ ...JSON.parse(serializeBackup(sampleBackup())), format: 'something-else' });
     expect(wrongFormat.ok).toBe(false);
-    if (!wrongFormat.ok) expect(wrongFormat.error).toMatch(/not a Tavla 3D backup/i);
+    if (!wrongFormat.ok) expect(wrongFormat.error).toMatch(/not a Tabula backup/i);
 
     const wrongVersion = parseBackup({ ...JSON.parse(serializeBackup(sampleBackup())), version: 2 });
     expect(wrongVersion.ok).toBe(false);
     if (!wrongVersion.ok) expect(wrongVersion.error).toMatch(/version 2/i);
+  });
+
+  it('accepts a pre-rename backup as legacy input and imports it under the new format', () => {
+    const original = sampleBackup({ results: { version: 1, results: [validResult()] } });
+    const legacyRaw = {
+      ...JSON.parse(JSON.stringify(original)),
+      format: LEGACY_BACKUP_FORMAT,
+      app: { name: 'Tavla 3D', version: '0.1.0' },
+    };
+    const parsed = parseBackup(legacyRaw);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.backup.format).toBe(BACKUP_FORMAT);
+    expect(parsed.warnings).toEqual([
+      'This backup was exported before the Tabula rename; its data is imported under the new name.',
+    ]);
+    expect(parsed.payload.profiles).toEqual(original.profiles);
+    expect(parsed.payload.tables).toEqual(original.tables);
+    expect(parsed.payload.results).toEqual(original.results);
+    expect(parsed.payload.settings).toEqual(original.settings);
   });
 
   it('rejects a backup missing any of the four stores', () => {
@@ -269,6 +291,7 @@ describe('backup — apply / clear and storage keys', () => {
   it('applyBackup replaces all four stores and removes the legacy save key', () => {
     const storage = createWebBridge().storage;
     storage.set(SAVE_KEY, '{"legacy":true}');
+    for (const key of Object.values(LEGACY_STORAGE_KEYS)) storage.set(key, 'pre-rename-value');
     const payload = samplePayload();
     const backupPayload: BackupPayload = {
       ...payload,
@@ -281,6 +304,7 @@ describe('backup — apply / clear and storage keys', () => {
     expect(loadResults(storage).store).toEqual(backupPayload.results);
     expect(loadSettings(storage)).toEqual(backupPayload.settings);
     expect(storage.get(SAVE_KEY)).toBeNull();
+    for (const key of Object.values(LEGACY_STORAGE_KEYS)) expect(storage.get(key)).toBeNull();
     expect(storage.get(PROFILES_KEY)).not.toBeNull();
     expect(storage.get(TABLES_KEY)).not.toBeNull();
     expect(storage.get(RESULTS_KEY)).not.toBeNull();
@@ -292,11 +316,13 @@ describe('backup — apply / clear and storage keys', () => {
     const payload = samplePayload();
     applyBackup(storage, { ...payload, results: { version: 1, results: [validResult()] } });
     storage.set(SAVE_KEY, 'legacy');
+    for (const key of Object.values(LEGACY_STORAGE_KEYS)) storage.set(key, 'pre-rename-value');
     for (const key of LOCAL_DATA_KEYS) expect(storage.get(key)).not.toBeNull();
 
     clearAllLocalData(storage);
 
     for (const key of LOCAL_DATA_KEYS) expect(storage.get(key)).toBeNull();
+    for (const key of Object.values(LEGACY_STORAGE_KEYS)) expect(storage.get(key)).toBeNull();
     expect(loadProfiles(storage).store).toEqual(defaultProfilesStore());
     expect(loadTables(storage).store).toEqual(emptyTablesStore());
     expect(loadResults(storage).store).toEqual(emptyResultsStore());

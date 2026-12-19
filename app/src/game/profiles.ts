@@ -21,7 +21,7 @@ import type { GameMode, TableIdentity } from './types';
  * affects new tables and the header, not tables that already started.
  */
 
-export const PROFILES_KEY = 'tavla3d.profiles.v1';
+export const PROFILES_KEY = 'tabula.profiles.v1';
 export const PROFILES_VERSION = 1 as const;
 export const MAX_PROFILES = 8;
 export const MAX_OPPONENTS = 8;

@@ -1,5 +1,5 @@
 /**
- * Hardware detection for the Tavla 3D app — docs/tables-profiles-hardware.md §1.1.
+ * Hardware detection for the Tabula app — docs/tables-profiles-hardware.md §1.1.
  *
  * A single, cached, synchronous probe shared by the 3D scene and the UI:
  *

@@ -22,12 +22,12 @@ interface SiteHeaderProps {
 export function SiteHeader({ route, activeProfileName }: SiteHeaderProps) {
   return (
     <header className="site-header">
-      <a className="brand" href="#/lobby" aria-label="Tavla 3D — lobby">
+      <a className="brand" href="#/lobby" aria-label="Tabula — lobby">
         <span className="brand-mark" aria-hidden="true">
           <Icon name="brand" size={22} />
         </span>
         <span className="brand-text">
-          <span className="brand-name">Tavla 3D</span>
+          <span className="brand-name">Tabula</span>
           <span className="brand-sub">A local backgammon table</span>
         </span>
       </a>

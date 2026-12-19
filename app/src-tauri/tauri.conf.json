@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Backgammon",
+  "productName": "Tabula",
   "version": "0.1.0",
-  "identifier": "com.deepforge.backgammon",
+  "identifier": "com.deepforge.tabula",
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:5173"
@@ -10,7 +10,7 @@
   "app": {
     "windows": [
       {
-        "title": "Backgammon",
+        "title": "Tabula",
         "width": 1280,
         "height": 720
       }

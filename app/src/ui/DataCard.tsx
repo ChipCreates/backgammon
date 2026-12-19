@@ -135,7 +135,7 @@ export function DataCard({ profiles, tables, results, settings, storage, onReloa
       })
       .catch(() => {
         setPendingImport(null);
-        setImportError('That file could not be read. Choose a JSON backup exported from Tavla 3D.');
+        setImportError('That file could not be read. Choose a JSON backup exported from Tabula.');
       });
   };
 

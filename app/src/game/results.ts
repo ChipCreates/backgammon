@@ -33,7 +33,7 @@ import type { GameMode, Player } from './types';
  *   recent results keep the names captured at game time.
  */
 
-export const RESULTS_KEY = 'tavla3d.results.v1';
+export const RESULTS_KEY = 'tabula.results.v1';
 export const RESULTS_VERSION = 1 as const;
 /** Number of recent results returned by `recentResults` by default. */
 export const RECENT_RESULT_LIMIT = 12;

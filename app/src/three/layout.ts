@@ -1,5 +1,5 @@
 /**
- * Pure board layout / camera-fit math for the Tavla 3D scene.
+ * Pure board layout / camera-fit math for the Tabula scene.
  *
  * Everything here is deterministic and Node-safe (no DOM, no WebGL): the
  * renderer, the math picker and the unit tests all share these helpers so the

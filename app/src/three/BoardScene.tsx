@@ -207,7 +207,7 @@ export function BoardScene(props: BoardSceneProps): React.JSX.Element {
       });
       controllerRef.current = scene;
       if (import.meta.env.DEV) {
-        (window as unknown as Record<string, unknown>).__tavlaTableScene = scene;
+        (window as unknown as Record<string, unknown>).__tabulaTableScene = scene;
       }
     } catch (error) {
       const message =
@@ -225,9 +225,9 @@ export function BoardScene(props: BoardSceneProps): React.JSX.Element {
     return () => {
       if (
         import.meta.env.DEV &&
-        (window as unknown as Record<string, unknown>).__tavlaTableScene === scene
+        (window as unknown as Record<string, unknown>).__tabulaTableScene === scene
       ) {
-        delete (window as unknown as Record<string, unknown>).__tavlaTableScene;
+        delete (window as unknown as Record<string, unknown>).__tabulaTableScene;
       }
       controllerRef.current = null;
       scene?.dispose();

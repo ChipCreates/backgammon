@@ -1,5 +1,5 @@
 /**
- * PBR material library for the Tavla 3D table.
+ * PBR material library for the Tabula table.
  *
  * All maps come from the user's asset pack via the Blender build's manifest
  * (`manifest.materials[name] = { albedo, normal, roughness, orm, ... }`); we do

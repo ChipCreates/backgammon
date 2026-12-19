@@ -12,7 +12,7 @@ export function SiteFooter() {
         <span className="site-footer-mark" aria-hidden="true">
           <Icon name="brand" size={15} />
         </span>
-        <span className="site-footer-name">Tavla 3D</span>
+        <span className="site-footer-name">Tabula</span>
         <span className="site-footer-tag">Local-first backgammon</span>
       </div>
       <nav className="site-footer-nav" aria-label="Help and data">

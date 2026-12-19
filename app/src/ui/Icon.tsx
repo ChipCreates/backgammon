@@ -1,6 +1,6 @@
 /**
  * Self-hosted inline SVG icon set (no icon font, no CDN).
- * 24×24 stroke icons tuned for the Tavla 3D HUD.
+ * 24×24 stroke icons tuned for the Tabula HUD.
  */
 
 export type IconName =

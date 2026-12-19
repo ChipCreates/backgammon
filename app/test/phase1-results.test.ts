@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import type { TableView } from '../src/game/controller';
 import { buildResultRecordForView, reconcileResult, resultKindForPoints } from '../src/game/resultSync';
 import {
+  RESULTS_KEY,
   computeLeaderboards,
   emptyResultsStore,
   getResult,
@@ -435,13 +436,13 @@ describe('results boot load shape (Lead-owned loader, used by App)', () => {
       },
     };
     expect(loadResults(storage)).toEqual({ store: emptyResultsStore(), corrupt: false, exists: false });
-    data.set('tavla3d.results.v1', '{nope');
+    data.set(RESULTS_KEY, '{nope');
     const corrupt = loadResults(storage);
     expect(corrupt.corrupt).toBe(true);
     expect(corrupt.store.results).toHaveLength(0);
     // a valid store round-trips through the sanitizer used by import
     const stored = upsertResult(emptyResultsStore(), baseResult());
-    data.set('tavla3d.results.v1', JSON.stringify(stored));
+    data.set(RESULTS_KEY, JSON.stringify(stored));
     const loaded = loadResults(storage);
     expect(loaded.corrupt).toBe(false);
     expect(loaded.store).toEqual(stored);

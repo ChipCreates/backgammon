@@ -7,7 +7,7 @@ import { sanitizeSettings, type Settings } from './settings';
 import { isDecimalU64 } from './seed';
 import type { GameMode, GameOverReason } from './types';
 
-export const SAVE_KEY = 'tavla3d.save.v1';
+export const SAVE_KEY = 'tabula.save.v1';
 export const SAVE_VERSION = 1 as const;
 
 /**
