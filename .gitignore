@@ -1,9 +1,9 @@
 # Build artifacts
 /target/
 **/target/
-/dist/
-/app/dist/
-/node_modules/
+# Matched at any depth (e.g. app/dist, app/node_modules).
+dist/
+node_modules/
 
 # Asset pipeline intermediates (Task B).
 # Originals live in assets/raw/ and are NOT recoverable from git —
