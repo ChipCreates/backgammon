@@ -93,6 +93,7 @@ pub fn apply_play(pos: &Position, play: &Play) -> Position {
 /// against the dice that remain, so any sequence of choices terminates in a
 /// maximal play. Caveat: UI undo MUST restore the exact earlier
 /// `(position, DiceRemaining)` state, or the invariant breaks.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct DiceRemaining {
     /// Die values still to play, in the order they were rolled. Entries
     /// beyond `len` are ignored (zero-padded for doubles).
@@ -244,7 +245,14 @@ fn plays_for_values(pos: &Position, values: &[u8]) -> Vec<Play> {
 pub fn legal_plays(pos: &Position, dice: [u8; 2]) -> Vec<Play> {
     // Doubles carry FOUR applications of the same value (rules.md §5), not
     // two: expand via DiceRemaining so the sequence space is correct.
-    let remaining = DiceRemaining::from_roll(dice);
+    legal_plays_remaining(pos, &DiceRemaining::from_roll(dice))
+}
+
+/// Every legal play for the dice still UNPLAYED (§4.2, §5): the
+/// remaining-value slice of [`legal_plays`]. Returns the empty-play marker
+/// exactly when no move is legal (§5.3). The game state machine uses this to
+/// offer whole plays mid-turn; [`legal_plays`] is the full-roll entry point.
+pub fn legal_plays_remaining(pos: &Position, remaining: &DiceRemaining) -> Vec<Play> {
     plays_for_values(pos, &remaining.values[..usize::from(remaining.len)])
 }
 
