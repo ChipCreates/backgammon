@@ -7,6 +7,8 @@
  * permissive about tuples vs arrays on the caller side.
  */
 
+import type { HardwareProfile } from '../platform/hardware';
+
 export type Player = 'white' | 'black';
 
 export interface CubeDto {
@@ -62,6 +64,12 @@ export interface BoardSceneProps {
   highlights?: boolean;
   /** Called once after assets have loaded (or fallen back) and a frame rendered. */
   onReady?: () => void;
+  /**
+   * Optional: the effective hardware profile once the scene has probed the
+   * GPU and reconciled it with the real WebGL context. The same data is on the
+   * container as data-gpu-class/tier/renderer/quality.
+   */
+  onHardware?: (profile: HardwareProfile) => void;
   /** Called only for fatal failures (WebGL unavailable / scene could not build). */
   onError?: (message: string) => void;
   className?: string;

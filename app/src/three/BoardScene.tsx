@@ -8,11 +8,14 @@
  *
  * Hooks for E2E (per lead):
  *   data-testid="board-scene", data-board-ready="true" once assets loaded and a
- *   frame rendered, data-board-error on fatal failure, data-board-camera=<preset>.
+ *   frame rendered, data-board-error on fatal failure, data-board-camera=<preset>,
+ *   data-gpu-class/tier/renderer/quality from the hardware probe (reconciled
+ *   with the real renderer).
  */
 
 import { useEffect, useRef, useState } from 'react';
 import { TableScene } from './TableScene';
+import { detectHardware, hardwareQuality, type HardwareProfile } from '../platform/hardware';
 import type { BoardSceneProps, BoardSceneState } from './types';
 
 const SCENE_CSS = `
@@ -143,9 +146,11 @@ export function BoardScene(props: BoardSceneProps): React.JSX.Element {
     onError: props.onError,
     onSelect: props.onSelect,
     onMove: props.onMove,
+    onHardware: props.onHardware,
   });
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [errorMessage, setErrorMessage] = useState('');
+  const [hardware, setHardware] = useState<HardwareProfile | null>(null);
   // onReady fires once per BoardScene instance (even under StrictMode's
   // double-mount in dev); a real unmount/remount gets a fresh ref.
   const readyNotifiedRef = useRef(false);
@@ -157,6 +162,7 @@ export function BoardScene(props: BoardSceneProps): React.JSX.Element {
       onError: props.onError,
       onSelect: props.onSelect,
       onMove: props.onMove,
+      onHardware: props.onHardware,
     };
   });
 
@@ -170,6 +176,10 @@ export function BoardScene(props: BoardSceneProps): React.JSX.Element {
     if (container === null) return undefined;
     setStatus('loading');
     setErrorMessage('');
+    // Probe hardware before the scene creates its WebGL context (shared cache
+    // with the scene + UI). This also surfaces data-gpu-* if the context fails.
+    const probe = detectHardware();
+    setHardware(probe);
     let scene: TableScene | null = null;
     try {
       scene = new TableScene(container, {
@@ -189,6 +199,10 @@ export function BoardScene(props: BoardSceneProps): React.JSX.Element {
           },
           onSelect: (from) => callbacksRef.current.onSelect(from),
           onMove: (move) => callbacksRef.current.onMove(move),
+          onHardware: (profile) => {
+            setHardware(profile);
+            callbacksRef.current.onHardware?.(profile);
+          },
         },
       });
       controllerRef.current = scene;
@@ -202,6 +216,10 @@ export function BoardScene(props: BoardSceneProps): React.JSX.Element {
           : 'WebGL is not available in this browser.';
       setErrorMessage(message);
       setStatus('error');
+      // The renderer never came up: report the probe result (software /
+      // unavailable) so the UI and data-gpu-* remain truthful.
+      setHardware(probe);
+      callbacksRef.current.onHardware?.(probe);
       callbacksRef.current.onError?.(message);
     }
     return () => {
@@ -257,6 +275,10 @@ export function BoardScene(props: BoardSceneProps): React.JSX.Element {
       data-board-ready={ready ? 'true' : undefined}
       data-board-error={failed ? errorMessage || 'true' : undefined}
       data-board-camera={props.cameraPreset}
+      data-gpu-class={hardware?.class}
+      data-gpu-tier={hardware?.tier}
+      data-gpu-renderer={hardware?.renderer}
+      data-gpu-quality={hardware !== null ? hardwareQuality(hardware) : undefined}
       aria-busy={status === 'loading'}
     >
       <style>{SCENE_CSS}</style>

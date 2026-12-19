@@ -60,6 +60,16 @@ import {
 import { buildHighlightKit, type HighlightKit } from './highlights';
 import { cubeFaceKey, dieFaceKey, topFaceQuaternion } from './faces';
 import {
+  detectHardware,
+  hardwareQuality,
+  pixelRatioCap,
+  readRendererIdentity,
+  reconcileHardware,
+  shadowMapSize,
+  type HardwareProfile,
+  type HardwareQuality,
+} from '../platform/hardware';
+import {
   countsFromPosition,
   resolvePick,
   type PickCounts,
@@ -78,6 +88,8 @@ export interface TableSceneCalls {
   onError: (message: string) => void;
   onSelect: (from: LocationDto | null) => void;
   onMove: (move: MoveDto) => void;
+  /** Effective hardware profile (probe reconciled with the real renderer). */
+  onHardware?: (profile: HardwareProfile) => void;
 }
 
 export interface TableSceneOptions {
@@ -156,24 +168,6 @@ function seeded(seed: number): () => number {
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-}
-
-/**
- * Software WebGL (SwiftShader/llvmpipe, e.g. headless CI) is fill-rate bound:
- * the highlight pulse is frozen there so an idle table can skip frames.
- */
-function detectSoftwareRenderer(renderer: THREE.WebGLRenderer): boolean {
-  try {
-    const gl = renderer.getContext();
-    const ext = gl.getExtension('WEBGL_debug_renderer_info');
-    const name =
-      ext !== null
-        ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL))
-        : String(gl.getParameter(gl.RENDERER));
-    return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
-  } catch {
-    return false;
-  }
 }
 
 function pickKey(target: PickTarget): string {
@@ -291,7 +285,9 @@ export class TableScene {
   private pulseFrozen = false;
   private emaRenderMs = 0;
   private renders = 0;
-  private readonly softwareRenderer: boolean;
+  private readonly hardware: HardwareProfile;
+  private readonly quality: HardwareQuality;
+  private readonly softwareQuality: boolean;
   private readonly lastCamPos = new THREE.Vector3(NaN, NaN, NaN);
   private readonly lastCamQuat = new THREE.Quaternion(NaN, NaN, NaN, NaN);
   private lastCamFov = -1;
@@ -326,6 +322,11 @@ export class TableScene {
     container.insertBefore(canvas, container.firstChild);
     this.canvas = canvas;
 
+    // Probe hardware BEFORE the real context: the result decides the quality
+    // tier (and the shared probe cache means the UI gets the same answer).
+    // The real renderer always asks for the high-performance GPU and never
+    // sets failIfMajorPerformanceCaveat, so a software fallback can still run.
+    const probe = detectHardware();
     try {
       this.renderer = new THREE.WebGLRenderer({
         canvas,
@@ -348,7 +349,15 @@ export class TableScene {
     // The shadow map only changes when pieces move, so cache it between updates.
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.setClearColor(0x070a08, 1);
-    this.softwareRenderer = detectSoftwareRenderer(this.renderer);
+
+    // Reconcile the pre-construction probe with the renderer that was actually
+    // created: if the REAL context names a software rasteriser, trust it and
+    // degrade to software quality even if the probe said hardware.
+    const identity = readRendererIdentity(this.renderer.getContext());
+    this.hardware = reconcileHardware(probe, identity.renderer, identity.vendor);
+    this.quality = hardwareQuality(this.hardware);
+    this.softwareQuality = this.quality === 'software';
+    this.calls.onHardware?.(this.hardware);
 
     this.scene.background = new THREE.Color(0x070a08);
     this.scene.fog = new THREE.FogExp2(0x070a08, 0.0042);
@@ -382,7 +391,7 @@ export class TableScene {
    */
   private createControls(target: THREE.Vector3, enabled: boolean): OrbitControls {
     const controls = new OrbitControls(this.camera, this.canvas);
-    controls.enableDamping = !this.softwareRenderer;
+    controls.enableDamping = !this.softwareQuality;
     controls.dampingFactor = 0.085;
     controls.rotateSpeed = 0.55;
     controls.zoomSpeed = 0.65;
@@ -444,13 +453,15 @@ export class TableScene {
     emaRenderMs: number;
     dirty: boolean;
     software: boolean;
+    quality: HardwareQuality;
     pointer: [number, number, number];
   } {
     return {
       renders: this.renders,
       emaRenderMs: Number(this.emaRenderMs.toFixed(2)),
       dirty: this.dirty,
-      software: this.softwareRenderer,
+      software: this.softwareQuality,
+      quality: this.quality,
       pointer: [
         Number(this.camera.position.x.toFixed(2)),
         Number(this.camera.position.y.toFixed(2)),
@@ -816,7 +827,8 @@ export class TableScene {
     key.position.set(-7.0, 13.0, 9.5);
     key.target.position.set(0.3, 0.15, -0.2);
     key.castShadow = true;
-    key.shadow.mapSize.set(2048, 2048);
+    const shadowSize = shadowMapSize(this.quality);
+    key.shadow.mapSize.set(shadowSize, shadowSize);
     key.shadow.camera.left = -11.5;
     key.shadow.camera.right = 11.5;
     key.shadow.camera.top = 9.5;
@@ -1546,7 +1558,8 @@ export class TableScene {
     const height = Math.max(1, Math.round(this.container.clientHeight || 1));
     const coarse =
       typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
-    const cap = coarse || width < 720 ? 1.5 : 2;
+    // Hardware: DPR cap 2. Software: 1.5 on narrow/coarse stages, 1.25 wide.
+    const cap = pixelRatioCap(this.quality, coarse || width < 720);
     const dpr = Math.min(window.devicePixelRatio || 1, cap);
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(width, height, false);
@@ -1581,10 +1594,11 @@ export class TableScene {
   /**
    * Frame loop. Rendering is on demand: frames are only drawn when the camera
    * moved (orbit damping / preset animation), an animation is running, a
-   * highlight pulse is due, or state changed. The 2048 shadow map is cached
-   * (`shadowMap.autoUpdate = false`) and refreshed only when pieces move. On
-   * slow software WebGL the highlight pulse is frozen (static highlights) so
-   * an idle table costs no frames at all.
+   * highlight pulse is due, or state changed. The shadow map (2048 hardware /
+   * 1024 software) is cached (`shadowMap.autoUpdate = false`) and refreshed
+   * only when pieces move. Software WebGL (detected via hardware.ts and
+   * re-checked against the real context) gets static highlights, no orbit
+   * inertia and a reduced pixel ratio, so an idle table costs no frames at all.
    */
   private readonly tick = (now: number): void => {
     if (this.disposed) return;
@@ -1617,7 +1631,7 @@ export class TableScene {
       this.hasVisibleHighlights();
     // Software WebGL (or a very slow GPU: a render call costing > ~55 ms) gets
     // static highlights, so an idle table costs no frames at all.
-    const slow = this.softwareRenderer || this.emaRenderMs > 55;
+    const slow = this.softwareQuality || this.emaRenderMs > 55;
     let pulseNow = false;
     if (highlightsAlive) {
       if (slow) {

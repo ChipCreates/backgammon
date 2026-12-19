@@ -11,6 +11,12 @@
 
 export { BoardScene } from './BoardScene';
 export type {
+  HardwareClass,
+  HardwareProfile,
+  HardwareQuality,
+  HardwareTier,
+} from '../platform/hardware';
+export type {
   BoardSceneProps,
   BoardSceneState,
   CameraPreset,
