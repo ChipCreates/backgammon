@@ -102,10 +102,10 @@ impl Position {
                 value: self.cube.value,
             });
         }
-        let mut white = i32::from(self.bar[Player::White.index()])
-            + i32::from(self.off[Player::White.index()]);
-        let mut black = i32::from(self.bar[Player::Black.index()])
-            + i32::from(self.off[Player::Black.index()]);
+        let mut white =
+            i32::from(self.bar[Player::White.index()]) + i32::from(self.off[Player::White.index()]);
+        let mut black =
+            i32::from(self.bar[Player::Black.index()]) + i32::from(self.off[Player::Black.index()]);
         for &p in &self.points {
             if p > 0 {
                 white += i32::from(p);
