@@ -1,0 +1,20 @@
+[package]
+name = "bg-tauri"
+description = "Tauri 2 desktop shell. Owns no game logic."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "bg_tauri"
+path = "src/lib.rs"
+
+[lints]
+workspace = true
+
+[build-dependencies]
+tauri-build.workspace = true
+
+[dependencies]
+tauri.workspace = true
+bg-core.workspace = true
