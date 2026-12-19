@@ -74,4 +74,13 @@ export type CameraPreset = 'iso' | 'top' | 'low';
 
 export type GameOverReason = 'bearoff' | 'decline';
 
-export type Route = 'lobby' | 'table' | 'settings';
+export type Route = 'lobby' | 'table' | 'profiles' | 'settings';
+
+/** What the Lobby passes to the App when the user starts a new match. */
+export interface StartMatchArgs {
+  target: number;
+  mode: GameMode;
+  /** Captured names: active local profile on ivory, chosen second player / opponent on ebony. */
+  whiteName: string;
+  blackName: string;
+}

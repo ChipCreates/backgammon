@@ -11,7 +11,8 @@ import {
 import { chooseBotDoubleResponse, chooseBotPlay, isBotTurn } from './bot';
 import { getFixture, parseFixture } from './fixtures';
 import { cloneHistory, lastTurnRecord, type HistoryRecord } from './history';
-import { formatDice, isHit, playerDisplayName, resultKindLabel, sameMove, moveToken } from './notation';
+import { DEFAULT_WHITE_NAME, defaultBlackName, sanitizeStoredName } from './names';
+import { formatDice, isHit, resultKindLabel, sameMove, moveToken } from './notation';
 import { SAVE_VERSION, type SaveExtras, type SaveFile } from './save';
 import { seedForGame } from './seed';
 import type { Settings } from './settings';
@@ -62,6 +63,9 @@ export interface TableView {
   resultKind: string | null;
   /** QA fixture id when started with `?fixture=` (labelled in the HUD). */
   fixture: string | null;
+  /** Captured display names for the two sides (white = ivory, black = ebony). */
+  whiteName: string;
+  blackName: string;
 }
 
 interface UndoEntry {
@@ -86,6 +90,12 @@ export interface CreateOptions {
   seed: string;
   /** Optional QA fixture id: every game starts from that near-end position. */
   fixture?: string | null;
+  /**
+   * Display names captured when this table starts (from local profiles /
+   * computer opponents). Defaults keep the persona labels for direct URLs.
+   */
+  whiteName?: string;
+  blackName?: string;
 }
 
 function isMatchOver(match: MatchScore): boolean {
@@ -127,6 +137,8 @@ export class TableController {
   private readonly mode: GameMode;
   private readonly seedBase: string;
   private readonly fixture: string | null;
+  private readonly whiteName: string;
+  private readonly blackName: string;
   private seedCursor: number;
   private gameNumber: number;
   private turnNo: number;
@@ -146,6 +158,8 @@ export class TableController {
     mode: GameMode;
     seedBase: string;
     fixture: string | null;
+    whiteName: string;
+    blackName: string;
     seedCursor: number;
     gameNumber: number;
     turnNo: number;
@@ -161,6 +175,8 @@ export class TableController {
     this.mode = args.mode;
     this.seedBase = args.seedBase;
     this.fixture = args.fixture;
+    this.whiteName = args.whiteName;
+    this.blackName = args.blackName;
     this.seedCursor = args.seedCursor;
     this.gameNumber = args.gameNumber;
     this.turnNo = args.turnNo;
@@ -181,6 +197,8 @@ export class TableController {
     const match = newMatch(target);
     const seed = seedForGame(options.seed, 0);
     const fixture = parseFixture(options.fixture ?? null);
+    const whiteName = sanitizeStoredName(options.whiteName, DEFAULT_WHITE_NAME);
+    const blackName = sanitizeStoredName(options.blackName, defaultBlackName(options.mode));
     let game: WasmGame;
     try {
       game = createGameForFixture(fixture, seed);
@@ -194,6 +212,8 @@ export class TableController {
       mode: options.mode,
       seedBase: options.seed,
       fixture,
+      whiteName,
+      blackName,
       seedCursor: 1,
       gameNumber: 1,
       turnNo: 0,
@@ -234,6 +254,8 @@ export class TableController {
         mode: save.mode,
         seedBase: save.extras.seedBase,
         fixture: save.extras.fixture,
+        whiteName: save.extras.whiteName,
+        blackName: save.extras.blackName,
         seedCursor: Math.max(1, save.extras.seedCursor),
         gameNumber: Math.max(1, save.extras.gameNumber),
         turnNo: Math.max(save.extras.turnNo, maxTurnNo),
@@ -337,7 +359,14 @@ export class TableController {
       botTurn,
       resultKind: result ? resultKindLabel(result.points, position.cube.value) : null,
       fixture: this.fixture,
+      whiteName: this.whiteName,
+      blackName: this.blackName,
     };
+  }
+
+  /** Display name for a side, captured for the lifetime of this table. */
+  private nameOf(player: Player): string {
+    return player === 'white' ? this.whiteName : this.blackName;
   }
 
   private emit(): void {
@@ -447,7 +476,7 @@ export class TableController {
     const after = this.readMatch();
     const over = outcome.over || isMatchOver(after);
     const winner = result.winner;
-    const name = playerDisplayName(winner, this.mode);
+    const name = this.nameOf(winner);
     const reason = this.gameOverReason;
     if (reason === 'decline') {
       if (over) {
@@ -625,7 +654,7 @@ export class TableController {
         kind: 'event',
         tone: 'cube',
         player: offerer,
-        text: `${playerDisplayName(offerer, this.mode)} offers a double to ${after.cube.value * 2}`,
+        text: `${this.nameOf(offerer)} offers a double to ${after.cube.value * 2}`,
       });
     });
   }
@@ -639,7 +668,7 @@ export class TableController {
       this.game.accept_double();
       const after = this.readPosition();
       const owner = after.cube.owner;
-      const ownerName = owner ? playerDisplayName(owner, this.mode) : 'The taker';
+      const ownerName = owner ? this.nameOf(owner) : 'The taker';
       this.turns.push({
         kind: 'event',
         tone: 'cube',
@@ -664,7 +693,7 @@ export class TableController {
         kind: 'event',
         tone: 'cube',
         player: decliner,
-        text: `${playerDisplayName(decliner, this.mode)} declines — ${playerDisplayName(offerer, this.mode)} wins ${points} point${points === 1 ? '' : 's'}`,
+        text: `${this.nameOf(decliner)} declines — ${this.nameOf(offerer)} wins ${points} point${points === 1 ? '' : 's'}`,
       });
     });
   }
@@ -780,6 +809,8 @@ export class TableController {
       diceNonce: this.diceNonce,
       gameOverReason: this.gameOverReason,
       fixture: this.fixture,
+      whiteName: this.whiteName,
+      blackName: this.blackName,
     };
     return {
       version: SAVE_VERSION,

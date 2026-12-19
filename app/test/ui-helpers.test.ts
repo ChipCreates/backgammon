@@ -16,6 +16,7 @@ import {
   movesFrom,
   offMovesFrom,
   playerDisplayName,
+  playerShortName,
   resultKindLabel,
   sameLocation,
 } from '../src/game/notation';
@@ -82,6 +83,8 @@ function baseView(overrides: Partial<TableView> = {}): TableView {
     botTurn: false,
     resultKind: null,
     fixture: null,
+    whiteName: 'Elena V.',
+    blackName: 'Marcus K.',
     ...overrides,
   };
 }
@@ -223,6 +226,11 @@ describe('move notation + location helpers', () => {
     expect(playerDisplayName('white', 'hotseat')).toBe('Elena V.');
     expect(playerDisplayName('black', 'hotseat')).toBe('Marcus K.');
     expect(playerDisplayName('black', 'computer')).toBe('Computer');
+    // optional captured names override the persona defaults
+    expect(playerDisplayName('white', 'computer', { white: 'Ada Lovelace', black: 'Rusty' })).toBe('Ada Lovelace');
+    expect(playerDisplayName('black', 'computer', { white: 'Ada Lovelace', black: 'Rusty' })).toBe('Rusty');
+    expect(playerDisplayName('black', 'hotseat', { black: 'Guest' })).toBe('Guest');
+    expect(playerShortName('white', 'hotseat', { white: 'Ada Lovelace' })).toBe('Ada Lovelace');
     expect(resultKindLabel(2, 1)).toBe('Gammon');
     expect(resultKindLabel(3, 1)).toBe('Backgammon');
     expect(resultKindLabel(8, 4)).toBe('Gammon');
@@ -357,6 +365,9 @@ describe('save file sanitisation', () => {
     expect(clean).not.toBeNull();
     expect(clean?.target).toBe(7);
     expect(clean?.extras.lastRoll).toEqual([6, 1]);
+    // names are optional in older saves: persona defaults by mode
+    expect(clean?.extras.whiteName).toBe('Elena V.');
+    expect(clean?.extras.blackName).toBe('Marcus K.');
     const minimal = sanitizeSave({
       ...valid,
       extras: { seedBase: 'not-a-seed', gameNumber: 0, lastRoll: [9, 9], gameOverReason: 'nope' },
@@ -400,6 +411,7 @@ describe('hash route + query parsing', () => {
     expect(parseRoute('#/lobby')).toBe('lobby');
     expect(parseRoute('#/table')).toBe('table');
     expect(parseRoute('#/settings')).toBe('settings');
+    expect(parseRoute('#/profiles')).toBe('profiles');
     expect(parseRoute('#table')).toBe('table');
     expect(parseRoute('#/table?x=1')).toBe('table');
     expect(parseRoute('')).toBe('lobby');
@@ -519,7 +531,7 @@ describe('table UI logic', () => {
     expect(statusTextFor(opening, HOTSEAT, null)).toMatch(/Opening roll/);
     const pass = baseView({ legalMoves: [] });
     expect(statusTextFor(pass, HOTSEAT, null)).toMatch(/no legal move/i);
-    const bot = baseView({ botTurn: true, mode: 'computer' });
+    const bot = baseView({ botTurn: true, mode: 'computer', blackName: 'Computer' });
     expect(statusTextFor(bot, 'computer', null)).toMatch(/Computer/);
     const offered = baseView({ phase: { kind: 'cubeoffered', dice_remaining: null }, legalMoves: [], position: { ...initialPosition(), cube: { value: 2, owner: null } } });
     expect(statusTextFor(offered, HOTSEAT, null)).toContain('offers a double to 4');

@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { CAMERA_LABELS, CAMERA_PRESETS, type Settings as SettingsState } from '../game/settings';
 import type { CameraPreset } from '../game/types';
+import type { HardwareProfile } from '../platform/hardware';
 import { BoardArt } from './BoardArt';
+import { hardwareCopy } from './hardwareUi';
 import { Icon } from './Icon';
 import { SiteHeader } from './SiteHeader';
 import { Toggle } from './Toggle';
@@ -11,6 +13,10 @@ interface SettingsProps {
   onChange: (patch: Partial<SettingsState>) => void;
   onReset: () => void;
   heroImage: string | null;
+  /** Active local profile name for the header chip. */
+  activeProfileName: string;
+  /** Shared hardware probe result (same profile the 3D scene uses). */
+  hardware: HardwareProfile;
 }
 
 const MATERIALS: { label: string; value: string }[] = [
@@ -22,13 +28,14 @@ const MATERIALS: { label: string; value: string }[] = [
 ];
 
 /** Settings: every switch is wired to the live table/audio and persisted. */
-export function Settings({ settings, onChange, onReset, heroImage }: SettingsProps) {
+export function Settings({ settings, onChange, onReset, heroImage, activeProfileName, hardware }: SettingsProps) {
   const [heroFailed, setHeroFailed] = useState(false);
   const showHeroImage = heroImage !== null && !heroFailed;
+  const hw = hardwareCopy(hardware);
   return (
     <div className="screen settings-screen" data-testid="settings-screen">
       <div className="screen-inner">
-        <SiteHeader route="settings" />
+        <SiteHeader route="settings" activeProfileName={activeProfileName} />
         <main className="settings-main">
           <header className="settings-head">
             <div>
@@ -99,6 +106,53 @@ export function Settings({ settings, onChange, onReset, heroImage }: SettingsPro
                       </button>
                     ))}
                   </div>
+                </div>
+
+                <div
+                  className="hardware-panel"
+                  data-testid="hardware-panel"
+                  data-hardware-class={hardware.class}
+                  aria-label="Detected hardware"
+                >
+                  <div className="hardware-panel-head">
+                    <div>
+                      <h3 className="setting-title">Detected hardware</h3>
+                      <p className="setting-sub">
+                        One shared probe with the 3D scene. The table always requests the GPU; there is no fake
+                        &ldquo;force GPU&rdquo; switch.
+                      </p>
+                    </div>
+                    <span
+                      className={`hardware-status-pill hardware-status-pill--${hw.quality}`}
+                      data-testid="hardware-status"
+                      data-hardware-quality={hw.quality}
+                    >
+                      {hw.status}
+                    </span>
+                  </div>
+                  <dl className="hardware-facts">
+                    <div className="hardware-fact">
+                      <dt>Renderer</dt>
+                      <dd data-testid="hardware-renderer">{hw.renderer}</dd>
+                    </div>
+                    <div className="hardware-fact">
+                      <dt>Quality tier</dt>
+                      <dd data-testid="hardware-tier" data-tier={hw.tierValue}>
+                        {hw.tier}
+                      </dd>
+                    </div>
+                    {hw.vendor !== '' && (
+                      <div className="hardware-fact">
+                        <dt>Vendor</dt>
+                        <dd>{hw.vendor}</dd>
+                      </div>
+                    )}
+                  </dl>
+                  <p className="hardware-explanation">{hw.explanation}</p>
+                  <p className="hardware-disclaimer">
+                    Rendering is WebGL2 on the detected GPU when one is available. WebGPU is not used; the probe is
+                    per page load, so reload after changing browser or hardware acceleration settings.
+                  </p>
                 </div>
               </article>
 

@@ -5,15 +5,18 @@ import { Icon } from './Icon';
 const NAV_LABELS: Record<Route, string> = {
   lobby: 'Lobby',
   table: 'Table',
+  profiles: 'Profiles',
   settings: 'Settings',
 };
 
 interface SiteHeaderProps {
   route: Route;
+  /** Name of the active local profile (shown in the profile chip). */
+  activeProfileName: string;
 }
 
-/** Brand + pill navigation + honest local-table chip (Lobby and Settings). */
-export function SiteHeader({ route }: SiteHeaderProps) {
+/** Brand + pill navigation + active-profile chip (Lobby / Profiles / Settings). */
+export function SiteHeader({ route, activeProfileName }: SiteHeaderProps) {
   return (
     <header className="site-header">
       <a className="brand" href="#/lobby" aria-label="Tavla 3D — lobby">
@@ -33,19 +36,28 @@ export function SiteHeader({ route }: SiteHeaderProps) {
             href={routeHref(item)}
             className={`site-nav-link${route === item ? ' is-active' : ''}`}
             aria-current={route === item ? 'page' : undefined}
+            data-testid={`nav-${item}`}
           >
             {NAV_LABELS[item]}
           </a>
         ))}
       </nav>
 
-      <div className="site-chip" title="This table is offline and local to this device">
-        <span className="site-chip-disc" aria-hidden="true" />
+      <a
+        className="site-chip profile-chip"
+        href="#/profiles"
+        data-testid="profile-chip"
+        title="Local profile — manage profiles and computer opponents"
+        aria-label={`Active local profile: ${activeProfileName}. Manage profiles.`}
+      >
+        <span className="checker-disc checker-disc--white profile-chip-avatar" aria-hidden="true" />
         <span className="site-chip-text">
-          <span className="site-chip-title">Local table</span>
-          <span className="site-chip-sub">Offline · no account</span>
+          <span className="site-chip-title" data-testid="profile-chip-name">
+            {activeProfileName}
+          </span>
+          <span className="site-chip-sub">Local profile</span>
         </span>
-      </div>
+      </a>
     </header>
   );
 }

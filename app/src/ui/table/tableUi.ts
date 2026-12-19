@@ -1,5 +1,5 @@
 import type { TableView } from '../../game/controller';
-import { offMovesFrom, playerDisplayName, playerShortName } from '../../game/notation';
+import { offMovesFrom } from '../../game/notation';
 import type { GameMode, Location, Move, Player } from '../../game/types';
 import type { IconName } from '../Icon';
 
@@ -13,8 +13,13 @@ export interface PrimaryAction {
   hint: string;
 }
 
+/** Captured display name for a side (names live on TableView, never hardcoded here). */
+export function nameFor(view: TableView, player: Player): string {
+  return player === 'white' ? view.whiteName : view.blackName;
+}
+
 /** The contextual primary CTA (never an inert "Confirm move"). */
-export function primaryActionFor(view: TableView, mode: GameMode): PrimaryAction {
+export function primaryActionFor(view: TableView, _mode: GameMode): PrimaryAction {
   const phase = view.phase.kind;
   if (phase === 'gameover') {
     if (view.matchOver) {
@@ -37,28 +42,28 @@ export function primaryActionFor(view: TableView, mode: GameMode): PrimaryAction
   if (view.botTurn) {
     if (phase === 'cubeoffered') {
       return {
-        label: 'Computer is deciding…',
+        label: `${view.blackName} is deciding…`,
         icon: 'cpu',
         enabled: false,
         kind: 'disabled',
-        hint: 'The casual computer is answering your double',
+        hint: `${view.blackName} is answering your double`,
       };
     }
     if (phase === 'preroll') {
       return {
-        label: 'Computer is rolling…',
+        label: `${view.blackName} is rolling…`,
         icon: 'cpu',
         enabled: false,
         kind: 'disabled',
-        hint: 'The casual computer rolls automatically',
+        hint: `${view.blackName} rolls automatically`,
       };
     }
     return {
-      label: "Computer's turn",
+      label: `${view.blackName} is moving…`,
       icon: 'cpu',
       enabled: false,
       kind: 'disabled',
-      hint: 'The casual computer is moving',
+      hint: `${view.blackName} is a casual local opponent`,
     };
   }
   if (phase === 'cubeoffered') {
@@ -80,7 +85,7 @@ export function primaryActionFor(view: TableView, mode: GameMode): PrimaryAction
     };
   }
   if (phase === 'preroll') {
-    const who = view.position.to_move === 'white' ? 'Elena' : mode === 'computer' ? 'the computer' : 'Marcus';
+    const who = nameFor(view, view.position.to_move);
     return {
       label: 'Roll dice',
       icon: 'dice',
@@ -117,12 +122,12 @@ export function offMovesFor(view: TableView, selectedFrom: Location | null): Mov
 export function statusTextFor(view: TableView, mode: GameMode, selectedFrom: Location | null): string {
   const phase = view.phase.kind;
   const toMove = view.position.to_move;
-  const name = playerDisplayName(toMove, mode);
-  const short = playerShortName(toMove, mode);
+  const name = nameFor(view, toMove);
+  const isHumanTurn = mode === 'computer' && toMove === 'white';
 
   if (phase === 'gameover') {
     if (view.result !== null) {
-      const winnerName = playerDisplayName(view.result.winner, mode);
+      const winnerName = nameFor(view, view.result.winner);
       if (view.matchOver) {
         return `${winnerName} wins the match, ${view.match.score[0]}–${view.match.score[1]}.`;
       }
@@ -132,36 +137,34 @@ export function statusTextFor(view: TableView, mode: GameMode, selectedFrom: Loc
   }
   if (view.botTurn) {
     if (phase === 'cubeoffered') {
-      return 'Computer is deciding on the double…';
+      return `${view.blackName} is deciding on the double…`;
     }
     if (phase === 'preroll') {
-      return 'Computer is rolling…';
+      return `${view.blackName} is rolling…`;
     }
     if (view.legalMoves.length === 0) {
-      return 'Computer has no legal move — passing…';
+      return `${view.blackName} has no legal move — passing…`;
     }
-    return 'Computer is moving…';
+    return `${view.blackName} is moving…`;
   }
   if (phase === 'openingroll') {
     return 'Opening roll — roll one die each.';
   }
   if (phase === 'cubeoffered') {
-    const offerer = playerDisplayName(toMove, mode);
-    const decider = playerDisplayName(toMove === 'white' ? 'black' : 'white', mode);
+    const offerer = nameFor(view, toMove);
+    const decider = nameFor(view, toMove === 'white' ? 'black' : 'white');
     const next = view.position.cube.value * 2;
     return `${offerer} offers a double to ${next}. ${decider}, accept or decline.`;
   }
   if (phase === 'preroll') {
-    if (mode === 'computer' && toMove === 'white') {
+    if (isHumanTurn) {
       return view.canOfferDouble ? 'Your turn — roll, or offer a double first.' : 'Your turn — roll the dice.';
     }
     return view.canOfferDouble ? `${name} to roll — a double is still possible.` : `${name} to roll.`;
   }
   // Moving.
   if (view.legalMoves.length === 0) {
-    return mode === 'computer' && toMove === 'white'
-      ? 'No legal move with these dice — pass the turn.'
-      : `${name} has no legal move — pass the turn.`;
+    return isHumanTurn ? 'No legal move with these dice — pass the turn.' : `${name} has no legal move — pass the turn.`;
   }
   if (selectedFrom !== null) {
     const offMoves = offMovesFrom(view.legalMoves, selectedFrom);
@@ -169,14 +172,16 @@ export function statusTextFor(view: TableView, mode: GameMode, selectedFrom: Loc
       return 'Bear off available — take the checker off, or choose another move.';
     }
     const where = selectedFrom.kind === 'point' ? `point ${selectedFrom.point}` : 'the bar';
-    if (mode === 'computer' && toMove === 'white') {
+    if (isHumanTurn) {
       return `Selected ${where} — choose a destination.`;
     }
-    return `${short} selected ${where} — choose a destination.`;
+    return `${name} selected ${where} — choose a destination.`;
   }
-  if (mode === 'computer' && toMove === 'white') {
+  if (isHumanTurn) {
     const left = view.phase.dice_remaining?.length ?? 0;
-    return left > 0 ? `Your turn — ${left} ${left === 1 ? 'die' : 'dice'} left. Select a checker.` : 'Your turn — select a checker.';
+    return left > 0
+      ? `Your turn — ${left} ${left === 1 ? 'die' : 'dice'} left. Select a checker.`
+      : 'Your turn — select a checker.';
   }
   return `${name} to move — select a checker.`;
 }
@@ -196,7 +201,7 @@ export function turnBadgeFor(view: TableView, mode: GameMode, player: Player): s
     return null;
   }
   if (view.botTurn) {
-    return 'Computer';
+    return 'Bot';
   }
   if (view.phase.kind === 'preroll') {
     return mode === 'computer' && player === 'white' ? 'Your turn' : 'To roll';
@@ -233,14 +238,14 @@ export function cubeOfferState(view: TableView, mode: GameMode): CubeOfferState 
     return deny('Cube at 64 — no redouble');
   }
   if (view.botTurn) {
-    return deny("Computer's turn");
+    return deny(`${view.blackName}'s turn`);
   }
   if (mode === 'computer' && view.position.to_move === 'black') {
-    return deny("Computer's turn");
+    return deny(`${view.blackName}'s turn`);
   }
   if (!view.canOfferDouble) {
     if (owner !== null && owner !== view.position.to_move) {
-      return deny(`Only ${playerDisplayName(owner, mode)} may redouble`);
+      return deny(`Only ${nameFor(view, owner)} may redouble`);
     }
     return deny('Not available this turn');
   }
@@ -248,9 +253,9 @@ export function cubeOfferState(view: TableView, mode: GameMode): CubeOfferState 
 }
 
 /** Cube ownership / centre description. */
-export function cubeOwnerLabel(view: TableView, mode: GameMode): string {
+export function cubeOwnerLabel(view: TableView, _mode: GameMode): string {
   const owner = view.position.cube.owner;
-  return owner === null ? 'Cube centred' : `${playerDisplayName(owner, mode)} owns the cube`;
+  return owner === null ? 'Cube centred' : `${nameFor(view, owner)} owns the cube`;
 }
 
 export interface ResultCopy {
@@ -260,12 +265,12 @@ export interface ResultCopy {
 }
 
 /** Copy for the game-over overlay. */
-export function resultCopyFor(view: TableView, mode: GameMode): ResultCopy {
+export function resultCopyFor(view: TableView, _mode: GameMode): ResultCopy {
   const result = view.result;
   if (result === null) {
     return { headline: 'Game over', detail: '', eyebrow: 'Game over' };
   }
-  const winner = playerDisplayName(result.winner, mode);
+  const winner = nameFor(view, result.winner);
   const kind = view.resultKind ?? 'Single game';
   const score = `Match ${view.match.score[0]}–${view.match.score[1]}`;
   const declined = view.gameOverReason === 'decline';

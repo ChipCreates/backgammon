@@ -1,15 +1,10 @@
 import type { ReactNode } from 'react';
 import type { TableView } from '../../game/controller';
-import {
-  formatMove,
-  locationKey,
-  locationLabel,
-  playerDisplayName,
-  sameLocation,
-} from '../../game/notation';
+import { formatMove, locationKey, locationLabel, sameLocation } from '../../game/notation';
 import type { GameMode, Location, Move } from '../../game/types';
 import { Icon } from '../Icon';
 import { HistoryList } from './HistoryList';
+import { nameFor } from './tableUi';
 
 interface MovesPanelProps {
   view: TableView;
@@ -50,7 +45,7 @@ export function MovesPanel({
   onNextGame,
 }: MovesPanelProps) {
   const phase = view.phase.kind;
-  const toMoveName = playerDisplayName(view.position.to_move, mode);
+  const toMoveName = nameFor(view, view.position.to_move);
   const currentTurnPlayer = view.position.to_move;
 
   let content: ReactNode;
@@ -68,7 +63,7 @@ export function MovesPanel({
     );
   } else if (phase === 'preroll') {
     if (view.botTurn) {
-      content = <p className="moves-note">Computer is rolling the dice…</p>;
+      content = <p className="moves-note">{view.blackName} is rolling the dice…</p>;
     } else {
       content = (
         <>
@@ -85,7 +80,7 @@ export function MovesPanel({
     }
   } else if (phase === 'moving') {
     if (view.botTurn) {
-      content = <p className="moves-note">Computer is playing its turn…</p>;
+      content = <p className="moves-note">{view.blackName} is playing its turn…</p>;
     } else if (view.legalMoves.length === 0) {
       content = (
         <>
@@ -144,10 +139,10 @@ export function MovesPanel({
     }
   } else if (phase === 'cubeoffered') {
     if (view.botTurn) {
-      content = <p className="moves-note">The casual computer is deciding on the double…</p>;
+      content = <p className="moves-note">{view.blackName} is deciding on the double…</p>;
     } else {
-      const offerer = playerDisplayName(view.position.to_move, mode);
-      const decider = playerDisplayName(view.position.to_move === 'white' ? 'black' : 'white', mode);
+      const offerer = nameFor(view, view.position.to_move);
+      const decider = nameFor(view, view.position.to_move === 'white' ? 'black' : 'white');
       content = (
         <>
           <p className="moves-note">

@@ -1,8 +1,7 @@
 import type { TableView } from '../../game/controller';
-import { playerDisplayName } from '../../game/notation';
 import { checkersOff, pipCount, pipLead } from '../../game/pips';
 import type { GameMode, Player } from '../../game/types';
-import { sideLabel, turnBadgeFor } from './tableUi';
+import { nameFor, sideLabel, turnBadgeFor } from './tableUi';
 
 interface PlayerCardProps {
   player: Player;
@@ -16,7 +15,7 @@ interface PlayerCardProps {
  * match score and (when active) the turn badge. No ELO / online claims.
  */
 export function PlayerCard({ player, view, mode, variant = 'full' }: PlayerCardProps) {
-  const name = playerDisplayName(player, mode);
+  const name = nameFor(view, player);
   const pips = pipCount(view.position, player);
   const lead = pipLead(view.position, player);
   const off = checkersOff(view.position, player);

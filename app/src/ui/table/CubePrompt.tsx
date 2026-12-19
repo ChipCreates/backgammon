@@ -1,7 +1,6 @@
 import type { TableView } from '../../game/controller';
-import { playerDisplayName } from '../../game/notation';
 import type { GameMode } from '../../game/types';
-import { cubeOfferState, cubeOwnerLabel } from './tableUi';
+import { cubeOfferState, cubeOwnerLabel, nameFor } from './tableUi';
 import { Icon } from '../Icon';
 
 interface CubeCardProps {
@@ -92,7 +91,7 @@ interface CubePromptProps {
 }
 
 /** The double offer that sits over the stage while a reply is pending. */
-export function CubePrompt({ view, mode, onAccept, onDecline }: CubePromptProps) {
+export function CubePrompt({ view, onAccept, onDecline }: CubePromptProps) {
   if (view.phase.kind !== 'cubeoffered') {
     return null;
   }
@@ -101,7 +100,8 @@ export function CubePrompt({ view, mode, onAccept, onDecline }: CubePromptProps)
   const value = view.position.cube.value;
   const next = value * 2;
   const deciding = view.botTurn;
-  const deciderName = playerDisplayName(decider, mode);
+  const deciderName = nameFor(view, decider);
+  const offererName = nameFor(view, offerer);
   return (
     <div className="cube-prompt" data-testid="cube-prompt" role="group" aria-label="Double offered">
       <span className="cube-prompt-tile" aria-hidden="true">
@@ -109,11 +109,11 @@ export function CubePrompt({ view, mode, onAccept, onDecline }: CubePromptProps)
       </span>
       <div className="cube-prompt-copy">
         <p className="cube-prompt-title">
-          {playerDisplayName(offerer, mode)} offers a double to {next}
+          {offererName} offers a double to {next}
         </p>
         <p className="cube-prompt-sub">
           {deciding
-            ? 'The casual computer is deciding…'
+            ? `${view.blackName} is deciding…`
             : `${deciderName}: accept to play on at ${next} points, or decline and concede ${value} point${value === 1 ? '' : 's'}.`}
         </p>
       </div>

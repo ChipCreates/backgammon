@@ -1,7 +1,8 @@
 import type { TableView } from '../../game/controller';
-import { formatDice, playerShortName } from '../../game/notation';
+import { formatDice } from '../../game/notation';
 import type { HistoryRecord } from '../../game/history';
 import type { GameMode } from '../../game/types';
+import { nameFor } from './tableUi';
 
 interface HistoryListProps {
   view: TableView;
@@ -28,7 +29,7 @@ function turnDetail(record: Extract<HistoryRecord, { kind: 'turn' }>): string {
 }
 
 /** Recent turns and events, newest first. Test hook: `recent-moves`. */
-export function HistoryList({ view, mode, limit = 24, heading = true }: HistoryListProps) {
+export function HistoryList({ view, limit = 24, heading = true }: HistoryListProps) {
   const records = view.turns;
   const recent = records.slice(-limit).slice().reverse();
   let latestTurn: number | null = null;
@@ -69,8 +70,8 @@ export function HistoryList({ view, mode, limit = 24, heading = true }: HistoryL
                 <>
                   <span className="history-who">
                     {record.opening
-                      ? `Opening · ${playerShortName(record.player, mode)}`
-                      : `${record.no}. ${playerShortName(record.player, mode)}`}
+                      ? `Opening · ${nameFor(view, record.player)}`
+                      : `${record.no}. ${nameFor(view, record.player)}`}
                   </span>
                   <span className="history-detail mono">{turnDetail(record)}</span>
                 </>

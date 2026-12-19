@@ -1,22 +1,49 @@
-import { useMemo, useState } from 'react';
-import { MATCH_TARGETS, targetFromQuery, modeFromQuery, type AppQuery } from '../game/router';
+import { useEffect, useMemo, useState } from 'react';
 import { getFixture } from '../game/fixtures';
-import { playerDisplayName } from '../game/notation';
-import type { GameMode, PhaseKind } from '../game/types';
+import { GUEST_NAME } from '../game/names';
+import {
+  activeOpponent,
+  activeProfile,
+  player2Options,
+  type ProfilesStore,
+} from '../game/profiles';
+import { MATCH_TARGETS, modeFromQuery, targetFromQuery, type AppQuery } from '../game/router';
+import {
+  MAX_TABLES,
+  describeTablePhase,
+  relativeTimeLabel,
+  tableModeLabel,
+  tableScore,
+  tableTitle,
+  type TableRecord,
+  type TablesStore,
+} from '../game/tables';
+import type { GameMode, StartMatchArgs } from '../game/types';
+import type { HardwareProfile } from '../platform/hardware';
 import { BoardArt } from './BoardArt';
+import { ConfirmDialog } from './ConfirmDialog';
+import { hardwareCopy } from './hardwareUi';
 import { Icon } from './Icon';
 import { SiteHeader } from './SiteHeader';
-import type { ResumeSummary } from './types';
 
 interface LobbyProps {
   query: AppQuery;
-  resume: ResumeSummary | null;
-  onStart: (target: number, mode: GameMode) => void;
-  onResume: () => void;
-  /** Shown when a saved match was corrupt and had to be discarded. */
-  saveNotice: string | null;
+  profiles: ProfilesStore;
+  tables: TablesStore;
+  /** Id of the live in-memory table, if any (drives the "At table" badge + open label). */
+  liveTableId: string | null;
+  /** Corrupt-store / migration notice (role=alert, `save-notice`). */
+  notice: string | null;
+  /** Termination / capacity feedback (role=status, `table-notice`). */
+  tableNotice: string | null;
+  onDismissTableNotice: () => void;
+  onStart: (args: StartMatchArgs) => void;
+  onOpenTable: (id: string) => void;
+  onTerminateTable: (id: string) => void;
+  onSetActiveOpponent: (id: string) => void;
   /** Optional Blender beauty render (`preview_table.webp`); null → SVG art. */
   heroImage: string | null;
+  hardware: HardwareProfile;
 }
 
 const SWATCHES: { key: string; label: string }[] = [
@@ -46,63 +73,88 @@ const FEATURES: { icon: 'dice' | 'bearOff' | 'trophy'; title: string; body: stri
   },
 ];
 
-function phaseSummary(phase: PhaseKind, toMove: 'white' | 'black', mode: GameMode, matchOver: boolean, winner: 'white' | 'black' | null): string {
-  if (matchOver && winner) {
-    return `${playerDisplayName(winner, mode)} won the match`;
-  }
-  switch (phase) {
-    case 'openingroll':
-      return 'Opening roll';
-    case 'preroll':
-      return `${playerDisplayName(toMove, mode)} to roll`;
-    case 'moving':
-      return `${playerDisplayName(toMove, mode)} mid-turn`;
-    case 'cubeoffered':
-      return 'Double on the table';
-    case 'gameover':
-      return 'Game over';
-    default:
-      return 'In progress';
-  }
-}
-
 /**
- * Lobby: honest local-table hero, mode + match-length setup, Resume card and
- * material swatches. No online tables, accounts, ELO or ranked copy.
+ * Lobby: honest local-table hero, named setup (active profile, hotseat player 2
+ * or named computer opponent), the multi-table "Local tables" list with
+ * open/terminate, material swatches and hardware status.
  */
-export function Lobby({ query, resume, onStart, onResume, saveNotice, heroImage }: LobbyProps) {
+export function Lobby({
+  query,
+  profiles,
+  tables,
+  liveTableId,
+  notice,
+  tableNotice,
+  onDismissTableNotice,
+  onStart,
+  onOpenTable,
+  onTerminateTable,
+  onSetActiveOpponent,
+  heroImage,
+  hardware,
+}: LobbyProps) {
   const [target, setTarget] = useState<number>(() => targetFromQuery(query));
   const [mode, setMode] = useState<GameMode>(() => modeFromQuery(query));
+  const [player2Id, setPlayer2Id] = useState<string>(() => {
+    const first = player2Options(profiles)[0];
+    return first !== undefined ? first.id : 'guest';
+  });
+  const [pendingTerminate, setPendingTerminate] = useState<TableRecord | null>(null);
   const [heroFailed, setHeroFailed] = useState(false);
+
   const showHeroImage = heroImage !== null && !heroFailed;
   const fixture = getFixture(query.fixture);
+  const whiteProfile = activeProfile(profiles);
+  const opponent = activeOpponent(profiles);
+  const otherProfiles = player2Options(profiles);
+  // "Guest" is a valid selection; only a removed profile id falls back.
+  const effectivePlayer2Id =
+    player2Id === 'guest' || otherProfiles.some((profile) => profile.id === player2Id)
+      ? player2Id
+      : (otherProfiles[0]?.id ?? 'guest');
+  const secondPlayerName =
+    effectivePlayer2Id === 'guest'
+      ? GUEST_NAME
+      : (otherProfiles.find((profile) => profile.id === effectivePlayer2Id)?.name ?? GUEST_NAME);
+  const whiteName = whiteProfile.name;
+  const blackName = mode === 'computer' ? opponent.name : secondPlayerName;
+  const atCapacity = tables.tables.length >= MAX_TABLES;
+  const hw = hardwareCopy(hardware);
+  const records = tables.tables;
+
+  // Keep the hotseat selection valid if the active profile (and therefore the
+  // list of other profiles) changes while the Lobby stays mounted.
+  useEffect(() => {
+    if (player2Id !== 'guest' && !otherProfiles.some((profile) => profile.id === player2Id)) {
+      setPlayer2Id(otherProfiles[0]?.id ?? 'guest');
+    }
+  }, [otherProfiles, player2Id]);
 
   const targetLabel = useMemo(() => `Match to ${target}`, [target]);
   const modeLabel = mode === 'computer' ? 'vs casual computer' : 'two players, one device';
 
-  const resumeDetail = resume
-    ? [
-        `Elena ${resume.score[0]} – ${resume.score[1]} ${resume.mode === 'computer' ? 'Computer' : 'Marcus'}`,
-        `Match to ${resume.target}`,
-        `Game ${resume.gameNumber}`,
-        phaseSummary(resume.phase, resume.toMove, resume.mode, resume.matchOver, resume.winner),
-      ]
-    : [];
+  const handleStart = () => {
+    onStart({ target, mode, whiteName, blackName });
+  };
+
+  const fixtureRecord = pendingTerminate !== null ? getFixture(pendingTerminate.summary.fixture) : null;
 
   return (
     <div className="screen lobby-screen" data-testid="lobby-screen">
       <div className="screen-inner">
-        <SiteHeader route="lobby" />
+        <SiteHeader route="lobby" activeProfileName={whiteName} />
         <main className="lobby-main">
-          <section className="lobby-primary" aria-label="Start a match">
-            {saveNotice !== null && (
+          <section
+            className={`lobby-primary${records.length > 0 ? ' lobby-primary--has-tables' : ''}`}
+            aria-label="Start a match"
+          >
+            {notice !== null && (
               <div className="notice notice--alert" role="alert" data-testid="save-notice">
                 <Icon name="info" size={18} />
-                <span>
-                  <strong>Saved match discarded.</strong> {saveNotice}
-                </span>
+                <span>{notice}</span>
               </div>
             )}
+
             <article className="card hero">
               <div className="hero-copy">
                 <div className="hero-badges">
@@ -110,17 +162,34 @@ export function Lobby({ query, resume, onStart, onResume, saveNotice, heroImage 
                     <span className="badge-dot" aria-hidden="true" />
                     Offline local table
                   </span>
-                  <span className="hero-meta mono">{targetLabel} · {modeLabel}</span>
+                  <span className="hero-meta mono">
+                    {targetLabel} · {modeLabel}
+                  </span>
                 </div>
                 <h1 className="hero-title">Start a {target}-point match</h1>
                 <p className="hero-body">
-                  Backgammon on a walnut-and-emerald table, played by real tournament rules. Two players share this
-                  device — no accounts, no network, no ratings.
+                  Backgammon on a walnut-and-emerald table, played by real tournament rules. Everything stays on
+                  this device — no accounts, no network, no ratings.
                 </p>
 
                 <div className="match-setup">
-                  <div className="field">
-                    <span className="field-label" id="mode-label">Opponent</span>
+                  <div className="field field--player">
+                    <span className="field-label">Playing as</span>
+                    <div className="player-pick">
+                      <span className="checker-disc checker-disc--white player-pick-avatar" aria-hidden="true" />
+                      <span className="player-pick-name" data-testid="playing-as">
+                        {whiteName}
+                      </span>
+                      <a className="field-link" href="#/profiles" data-testid="manage-profiles">
+                        Manage profiles
+                      </a>
+                    </div>
+                  </div>
+
+                  <div className="field field--mode">
+                    <span className="field-label" id="mode-label">
+                      Opponent
+                    </span>
                     <div className="segmented" role="group" aria-labelledby="mode-label">
                       <button
                         type="button"
@@ -145,8 +214,56 @@ export function Lobby({ query, resume, onStart, onResume, saveNotice, heroImage 
                     </div>
                   </div>
 
+                  {mode === 'computer' ? (
+                    <div className="field">
+                      <span className="field-label" id="opponent-label">
+                        Computer opponent
+                      </span>
+                      <div className="select-row">
+                        <select
+                          className="select"
+                          data-testid="opponent-select"
+                          aria-labelledby="opponent-label"
+                          value={opponent.id}
+                          onChange={(event) => onSetActiveOpponent(event.target.value)}
+                        >
+                          {profiles.opponents.map((item) => (
+                            <option key={item.id} value={item.id}>
+                              {item.name}
+                            </option>
+                          ))}
+                        </select>
+                        <a className="field-link" href="#/profiles" data-testid="manage-opponents">
+                          Manage opponents
+                        </a>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="field">
+                      <span className="field-label" id="player2-label">
+                        Player 2
+                      </span>
+                      <select
+                        className="select"
+                        data-testid="player2-select"
+                        aria-labelledby="player2-label"
+                        value={effectivePlayer2Id}
+                        onChange={(event) => setPlayer2Id(event.target.value)}
+                      >
+                        {otherProfiles.map((profile) => (
+                          <option key={profile.id} value={profile.id}>
+                            {profile.name}
+                          </option>
+                        ))}
+                        <option value="guest">{GUEST_NAME}</option>
+                      </select>
+                    </div>
+                  )}
+
                   <div className="field">
-                    <span className="field-label" id="target-label">Match length</span>
+                    <span className="field-label" id="target-label">
+                      Match length
+                    </span>
                     <div className="segmented segmented--numbers" role="group" aria-labelledby="target-label">
                       {MATCH_TARGETS.map((n) => (
                         <button
@@ -167,16 +284,23 @@ export function Lobby({ query, resume, onStart, onResume, saveNotice, heroImage 
 
                 <p className="hero-hint">
                   {mode === 'computer'
-                    ? 'Casual local computer: it rolls, moves and answers doubles with a simple pip-count rule. It is not the planned strong AI.'
-                    : 'Elena V. plays ivory and Marcus K. plays ebony. Take turns at this table; moves are checked by the real rules engine.'}
+                    ? `${whiteName} plays ivory against ${blackName}, a casual local computer. It rolls, moves and answers doubles with a simple pip-count rule — not the planned strong AI.`
+                    : `${whiteName} plays ivory and ${blackName} plays ebony. Take turns at this table; moves are checked by the real rules engine.`}
                 </p>
 
                 <div className="hero-actions">
                   <button
                     type="button"
-                    className="btn btn--primary btn--lg"
+                    className={`btn btn--primary btn--lg${atCapacity ? ' is-limit' : ''}`}
                     data-testid="start-match"
-                    onClick={() => onStart(target, mode)}
+                    data-limit={atCapacity ? 'true' : undefined}
+                    aria-describedby={atCapacity ? 'tables-full' : undefined}
+                    title={
+                      atCapacity
+                        ? `Table limit reached (${MAX_TABLES}). Terminate a table to start a new match.`
+                        : 'Start a new table with the selected players'
+                    }
+                    onClick={handleStart}
                   >
                     <Icon name="play" size={18} />
                     Start match
@@ -215,32 +339,151 @@ export function Lobby({ query, resume, onStart, onResume, saveNotice, heroImage 
               </div>
             )}
 
-            {resume !== null && (
-              <article className="card resume-card" data-testid="resume-card" aria-label="Saved match">
-                <div className="resume-head">
-                  <span className="resume-icon" aria-hidden="true">
-                    <Icon name="clock" size={18} />
+            <section className="tables-section card" data-testid="tables-section" aria-labelledby="tables-heading">
+              <header className="tables-head">
+                <div className="tables-heading">
+                  <span className="tables-heading-icon" aria-hidden="true">
+                    <Icon name="list" size={18} />
                   </span>
-                  <div className="resume-copy">
-                    <h2 className="resume-title">{resume.matchOver ? 'Match complete' : 'Match in progress'}</h2>
-                    <p className="resume-line mono">{resumeDetail.join(' · ')}</p>
-                    <p className="resume-sub">
-                      {resume.mode === 'computer' ? 'Casual computer' : 'Two players'}
-                      {resume.savedLabel !== '' ? ` · saved ${resume.savedLabel}` : ' · autosaved on this device'}
+                  <div>
+                    <h2 className="card-title" id="tables-heading">
+                      Local tables
+                    </h2>
+                    <p className="card-sub">
+                      Saved on this device — autosaved as you play. Open one to continue, or terminate it to free the
+                      slot.
                     </p>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  className="btn btn--brass btn--lg"
-                  data-testid="resume-match"
-                  onClick={onResume}
-                >
-                  <Icon name="undo" size={18} />
-                  {resume.active ? 'Return to the table' : 'Resume match'}
-                </button>
-              </article>
-            )}
+                <span className="tables-count mono" data-testid="tables-count">
+                  {records.length} of {MAX_TABLES}
+                </span>
+              </header>
+
+              {tableNotice !== null && (
+                <div className="tables-notice" role="status" aria-live="polite">
+                  <span data-testid="table-notice">
+                    <Icon name="info" size={15} />
+                    {tableNotice}
+                  </span>
+                  <button
+                    type="button"
+                    className="tables-notice-dismiss"
+                    aria-label="Dismiss notice"
+                    onClick={onDismissTableNotice}
+                  >
+                    <Icon name="close" size={14} />
+                  </button>
+                </div>
+              )}
+
+              {atCapacity && (
+                <p className="tables-full" id="tables-full" data-testid="tables-full" role="status">
+                  <Icon name="info" size={15} />
+                  Table limit reached ({MAX_TABLES}). Terminate a table to start a new match.
+                </p>
+              )}
+
+              {records.length === 0 ? (
+                <div className="tables-empty" data-testid="tables-empty">
+                  <span className="tables-empty-icon" aria-hidden="true">
+                    <Icon name="dice" size={22} />
+                  </span>
+                  <div>
+                    <p className="tables-empty-title">No saved tables yet</p>
+                    <p className="tables-empty-body">
+                      Start a match and it will appear here, autosaved on this device so you can come back to it later.
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <ul className="table-list" data-testid="table-list">
+                  {records.map((record) => {
+                    const live = record.id === liveTableId;
+                    const recordFixture = getFixture(record.summary.fixture);
+                    const modeLabelForTable = tableModeLabel(record);
+                    return (
+                      <li
+                        key={record.id}
+                        className={`table-item${live ? ' is-live' : ''}`}
+                        data-testid="table-item"
+                        data-table-id={record.id}
+                        data-active={live ? 'true' : 'false'}
+                        data-mode={record.mode}
+                        data-player-names={`${record.whiteName} vs ${record.blackName}`}
+                      >
+                        <div className="table-item-main">
+                          <div className="table-item-top">
+                            <span className="table-avatar-pair" aria-hidden="true">
+                              <span className="checker-disc checker-disc--white" />
+                              <span className="checker-disc checker-disc--black" />
+                            </span>
+                            <h3 className="table-names">{tableTitle(record)}</h3>
+                            {live && (
+                              <span className="table-badge table-badge--live">
+                                <span className="badge-dot" aria-hidden="true" />
+                                At table
+                              </span>
+                            )}
+                            <span className="table-badge table-badge--mode" data-testid="table-mode">
+                              {modeLabelForTable}
+                            </span>
+                            {recordFixture !== null && (
+                              <span className="table-badge table-badge--fixture" data-testid="table-fixture">
+                                {recordFixture.label}
+                              </span>
+                            )}
+                          </div>
+                          <p className="table-meta mono">
+                            <span>Match to {record.target}</span>
+                            <span className="dot-sep" aria-hidden="true">
+                              ·
+                            </span>
+                            <span>Game {record.summary.gameNumber}</span>
+                            <span className="dot-sep" aria-hidden="true">
+                              ·
+                            </span>
+                            <span>Score {tableScore(record)}</span>
+                            <span className="dot-sep" aria-hidden="true">
+                              ·
+                            </span>
+                            <span data-testid="table-phase">{describeTablePhase(record)}</span>
+                          </p>
+                          <p className="table-subline">
+                            <span className="table-updated">
+                              {live ? 'Live on this device' : `saved ${relativeTimeLabel(record.updatedAt)}`}
+                            </span>
+                          </p>
+                        </div>
+                        <div className="table-item-actions">
+                          <button
+                            type="button"
+                            className="btn btn--primary btn--sm table-open"
+                            data-testid="open-table"
+                            onClick={() => onOpenTable(record.id)}
+                            aria-label={`${live ? 'Return to' : 'Open'} table: ${tableTitle(record)}`}
+                          >
+                            <Icon name={live ? 'arrowRight' : 'play'} size={15} />
+                            {live ? 'Return to table' : 'Open table'}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn--ghost btn--sm table-terminate"
+                            data-testid="terminate-table"
+                            onClick={() => setPendingTerminate(record)}
+                            aria-label={`Terminate table: ${tableTitle(record)}`}
+                            title="Terminate this table"
+                          >
+                            <Icon name="trash" size={15} />
+                            Terminate
+                          </button>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
 
             <div className="feature-grid">
               {FEATURES.map((feature) => (
@@ -274,6 +517,27 @@ export function Lobby({ query, resume, onStart, onResume, saveNotice, heroImage 
               </p>
             </article>
 
+            <article className="card hardware-card" aria-label="Graphics hardware">
+              <div className="hardware-row">
+                <span className="hardware-icon" aria-hidden="true">
+                  <Icon name="cpu" size={18} />
+                </span>
+                <div className="hardware-copy">
+                  <span className="hardware-eyebrow">Graphics</span>
+                  <span
+                    className={`hardware-badge hardware-badge--${hw.quality}`}
+                    data-testid="hardware-badge"
+                    data-hardware-class={hardware.class}
+                  >
+                    {hw.badge}
+                  </span>
+                </div>
+              </div>
+              <p className="hardware-note" data-testid="hardware-note">
+                {hw.explanation}
+              </p>
+            </article>
+
             <article className="card note-card">
               <span className="note-icon" aria-hidden="true">
                 <Icon name="info" size={18} />
@@ -281,8 +545,8 @@ export function Lobby({ query, resume, onStart, onResume, saveNotice, heroImage 
               <div>
                 <h2 className="note-title">An honest local table</h2>
                 <p className="note-body">
-                  No online play, accounts, rankings or ELO. Everything runs on this device, and the current match
-                  autosaves so you can pick it up later from Resume.
+                  No online play, accounts, rankings or ELO. Tables, names and settings live on this device only.
+                  Profiles are labels, not accounts — nothing is sent anywhere.
                 </p>
               </div>
             </article>
@@ -294,6 +558,41 @@ export function Lobby({ query, resume, onStart, onResume, saveNotice, heroImage 
           </aside>
         </main>
       </div>
+
+      {pendingTerminate !== null && (
+        <ConfirmDialog
+          title="Terminate this table?"
+          icon="trash"
+          testId="terminate-dialog"
+          confirmTestId="terminate-table-confirm"
+          cancelTestId="terminate-table-cancel"
+          confirmLabel="Terminate table"
+          cancelLabel="Keep table"
+          onConfirm={() => {
+            const targetId = pendingTerminate.id;
+            setPendingTerminate(null);
+            onTerminateTable(targetId);
+          }}
+          onCancel={() => setPendingTerminate(null)}
+          body={
+            <>
+              <p>
+                <strong>
+                  {pendingTerminate.whiteName} vs {pendingTerminate.blackName}
+                </strong>{' '}
+                · Match to {pendingTerminate.target} · Score {tableScore(pendingTerminate)} · Game{' '}
+                {pendingTerminate.summary.gameNumber}
+                {fixtureRecord !== null ? ` · Test fixture: ${fixtureRecord.label}` : ''}
+              </p>
+              <p className="confirm-hint">
+                Its match and game progress will be deleted from this device. This cannot be undone. Other tables are
+                not affected.
+                {pendingTerminate.id === liveTableId ? ' This table is open at the moment, so it will be closed.' : ''}
+              </p>
+            </>
+          }
+        />
+      )}
     </div>
   );
 }

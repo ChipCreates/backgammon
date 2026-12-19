@@ -1,3 +1,4 @@
+import { DEFAULT_OPPONENT_NAME, DEFAULT_SECOND_NAME, DEFAULT_WHITE_NAME, GUEST_NAME, type PlayerNames } from './names';
 import type { Location, Move, Player, Position } from './types';
 
 /** Text for a location as it appears in move notation. */
@@ -120,21 +121,32 @@ export function applyMoveToPosition(position: Position, move: Move): Position {
   return next;
 }
 
-/** Player display names for the local table personas. */
-export function playerDisplayName(player: Player, mode: 'hotseat' | 'computer'): string {
+/**
+ * Display name for a side. Table HUD code passes the names captured in the
+ * table view; the persona defaults remain as a fallback for legacy callers.
+ */
+export function playerDisplayName(
+  player: Player,
+  mode: 'hotseat' | 'computer',
+  names?: Partial<PlayerNames>,
+): string {
   if (player === 'white') {
-    return 'Elena V.';
+    return names?.white ?? DEFAULT_WHITE_NAME;
   }
-  return mode === 'computer' ? 'Computer' : 'Marcus K.';
+  return names?.black ?? (mode === 'computer' ? DEFAULT_OPPONENT_NAME : DEFAULT_SECOND_NAME);
 }
 
-/** Possessive-ish short label used in compact copy. */
-export function playerShortName(player: Player, mode: 'hotseat' | 'computer'): string {
-  if (player === 'white') {
-    return 'Elena';
-  }
-  return mode === 'computer' ? 'Computer' : 'Marcus';
+/** Name used in compact copy (history rows, badges). Captured names are used whole. */
+export function playerShortName(
+  player: Player,
+  mode: 'hotseat' | 'computer',
+  names?: Partial<PlayerNames>,
+): string {
+  return playerDisplayName(player, mode, names);
 }
+
+/** "Guest" is the name used when a hotseat second player is not a stored profile. */
+export const GUEST_DISPLAY_NAME = GUEST_NAME;
 
 /** "Single game" | "Gammon" | "Backgammon" from result points / cube value. */
 export function resultKindLabel(points: number, cubeValue: number): string {

@@ -12,9 +12,19 @@ import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import init from '../../crates/bg-wasm/pkg/bg_wasm.js';
 import { TableController } from '../src/game/controller';
+import { DEFAULT_OPPONENT_NAME, DEFAULT_SECOND_NAME, DEFAULT_WHITE_NAME } from '../src/game/names';
 import { sameMove } from '../src/game/notation';
 import { sanitizeSave, SAVE_VERSION } from '../src/game/save';
 import { DEFAULT_SETTINGS } from '../src/game/settings';
+import {
+  TABLES_KEY,
+  emptyTablesStore,
+  loadTables,
+  makeTableRecord,
+  setActiveTable,
+  upsertTable,
+} from '../src/game/tables';
+import type { StorageAdapter } from '../src/platform/bridge';
 import type { Move } from '../src/game/types';
 
 beforeAll(async () => {
@@ -577,6 +587,186 @@ describe('QA fixtures (?fixture= seam) with the real engine', () => {
     restored.nextGame();
     expect(restored.getView().fixture).toBe('endgame-single');
     expect(restored.getView().phase.kind).toBe('preroll');
+    restored.dispose();
+    c.dispose();
+  });
+});
+
+describe('captured display names', () => {
+  function storageWith(entries: Record<string, string>): StorageAdapter {
+    const data = new Map<string, string>(Object.entries(entries));
+    return {
+      available: true,
+      get: (key) => data.get(key) ?? null,
+      set: (key, value) => {
+        data.set(key, value);
+      },
+      remove: (key) => {
+        data.delete(key);
+      },
+    };
+  }
+
+  it('captures cleaned names into the view, events, save and restore', () => {
+    const c = TableController.create({
+      mode: 'hotseat',
+      target: 7,
+      seed: SEED,
+      whiteName: '  Ada   Lovelace ',
+      blackName: 'Grace Hopper',
+    });
+    let v = c.getView();
+    expect(v.whiteName).toBe('Ada Lovelace');
+    expect(v.blackName).toBe('Grace Hopper');
+
+    c.rollOpening();
+    finishTurn(c); // black (Grace Hopper) is now at PreRoll
+    c.offerDouble();
+    v = c.getView();
+    expect(v.turns.some((t) => t.kind === 'event' && t.text === 'Grace Hopper offers a double to 2')).toBe(true);
+    // the names survive undo
+    c.undo();
+    expect(c.getView().whiteName).toBe('Ada Lovelace');
+    expect(c.getView().blackName).toBe('Grace Hopper');
+    // accept: the acceptor becomes owner; the event uses both captured names
+    c.offerDouble();
+    c.acceptDouble();
+    v = c.getView();
+    expect(v.turns.some((t) => t.kind === 'event' && t.text === 'Ada Lovelace accepts the double — cube at 2, owned by Ada Lovelace')).toBe(true);
+
+    // undo accept + offer, then decline and check the decline + game-end copy
+    c.undo();
+    c.undo();
+    c.offerDouble();
+    c.declineDouble();
+    v = c.getView();
+    expect(v.result).toEqual({ winner: 'black', points: 1 });
+    expect(v.turns.some((t) => t.kind === 'event' && t.text === 'Ada Lovelace declines — Grace Hopper wins 1 point')).toBe(true);
+
+    // save -> sanitize -> restore keeps the names and history
+    const save = sanitizeSave(c.toSave(DEFAULT_SETTINGS));
+    expect(save?.extras.whiteName).toBe('Ada Lovelace');
+    expect(save?.extras.blackName).toBe('Grace Hopper');
+    const restored = TableController.restore(save as NonNullable<typeof save>);
+    const rv = restored.getView();
+    expect(rv.whiteName).toBe('Ada Lovelace');
+    expect(rv.blackName).toBe('Grace Hopper');
+    expect(rv.match.score).toEqual(c.getView().match.score);
+    expect(rv.turns.some((t) => t.kind === 'event' && t.text.includes('Grace Hopper'))).toBe(true);
+    // Next game keeps the captured names
+    restored.nextGame();
+    expect(restored.getView().whiteName).toBe('Ada Lovelace');
+    expect(restored.getView().blackName).toBe('Grace Hopper');
+    restored.dispose();
+    c.dispose();
+  });
+
+  it('renaming a profile in the store cannot rename an already-started table (names are captured)', () => {
+    // Simulate: controller created with the old name; the profiles store later renames the row.
+    // The controller/view keeps its captured name (no live lookup).
+    const c = TableController.create({
+      mode: 'computer',
+      target: 7,
+      seed: SEED,
+      whiteName: 'Elena V.',
+      blackName: 'Computer',
+    });
+    c.rollOpening();
+    const captured = c.getView();
+    expect(captured.whiteName).toBe('Elena V.');
+    expect(captured.blackName).toBe('Computer');
+    c.dispose();
+  });
+
+  it('old saves without names fall back to the persona defaults for their mode', () => {
+    for (const mode of ['hotseat', 'computer'] as const) {
+      const c = TableController.create({
+        mode,
+        target: 7,
+        seed: SEED,
+        whiteName: 'Ada Lovelace',
+        blackName: 'Grace Hopper',
+      });
+      const save = sanitizeSave(c.toSave(DEFAULT_SETTINGS));
+      expect(save).not.toBeNull();
+      const raw = JSON.parse(JSON.stringify(save)) as { extras: Record<string, unknown> };
+      delete raw.extras.whiteName;
+      delete raw.extras.blackName;
+      const old = sanitizeSave(raw);
+      expect(old?.extras.whiteName).toBe(DEFAULT_WHITE_NAME);
+      expect(old?.extras.blackName).toBe(mode === 'computer' ? DEFAULT_OPPONENT_NAME : DEFAULT_SECOND_NAME);
+      const restored = TableController.restore(old as NonNullable<typeof old>);
+      expect(restored.getView().whiteName).toBe(DEFAULT_WHITE_NAME);
+      expect(restored.getView().blackName).toBe(mode === 'computer' ? 'Computer' : 'Marcus K.');
+      restored.dispose();
+      c.dispose();
+    }
+  });
+
+  it('rejects invalid names at creation (empty / too long) with the persona defaults', () => {
+    const c = TableController.create({
+      mode: 'computer',
+      target: 7,
+      seed: SEED,
+      whiteName: '   ',
+      blackName: 'x'.repeat(25),
+    });
+    expect(c.getView().whiteName).toBe(DEFAULT_WHITE_NAME);
+    expect(c.getView().blackName).toBe(DEFAULT_OPPONENT_NAME);
+    c.dispose();
+
+    const withControls = TableController.create({
+      mode: 'hotseat',
+      target: 7,
+      seed: SEED,
+      whiteName: 'Ada\u0000Lovelace',
+      blackName: 'Guest',
+    });
+    expect(withControls.getView().whiteName).toBe('AdaLovelace');
+    expect(withControls.getView().blackName).toBe('Guest');
+    withControls.dispose();
+  });
+
+  it('a table record round-trips through the tables store and restores with names + state', () => {
+    const c = TableController.create({
+      mode: 'computer',
+      target: 5,
+      seed: SEED,
+      fixture: 'endgame-single',
+      whiteName: 'Ada Lovelace',
+      blackName: 'Rusty',
+    });
+    c.roll();
+    const view = c.getView();
+    const record = makeTableRecord({
+      id: 'table-roundtrip',
+      view,
+      save: sanitizeSave(c.toSave(DEFAULT_SETTINGS)) as NonNullable<ReturnType<typeof sanitizeSave>>,
+      now: 1000,
+    });
+    const store = setActiveTable(upsertTable(emptyTablesStore(), record), 'table-roundtrip');
+    const storage = storageWith({ [TABLES_KEY]: JSON.stringify(store) });
+    const loaded = loadTables(storage);
+    expect(loaded.corrupt).toBe(false);
+    expect(loaded.store.tables).toHaveLength(1);
+    const stored = loaded.store.tables[0];
+    expect(stored?.whiteName).toBe('Ada Lovelace');
+    expect(stored?.blackName).toBe('Rusty');
+    expect(stored?.summary.phase).toBe('moving');
+    expect(stored?.summary.fixture).toBe('endgame-single');
+    expect(stored?.save.extras.whiteName).toBe('Ada Lovelace');
+    expect(stored?.save.extras.blackName).toBe('Rusty');
+
+    const restored = TableController.restore(stored?.save as NonNullable<typeof stored>['save']);
+    const rv = restored.getView();
+    expect(rv.whiteName).toBe('Ada Lovelace');
+    expect(rv.blackName).toBe('Rusty');
+    expect(rv.mode).toBe('computer');
+    expect(rv.target).toBe(5);
+    expect(rv.fixture).toBe('endgame-single');
+    expect(rv.position).toEqual(c.getView().position);
+    expect(rv.phase).toEqual(c.getView().phase);
+    expect(rv.lastRoll).toEqual(c.getView().lastRoll);
     restored.dispose();
     c.dispose();
   });

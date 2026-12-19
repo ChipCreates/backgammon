@@ -1,5 +1,6 @@
 import type { StorageAdapter } from '../platform/bridge';
 import { parseFixture } from './fixtures';
+import { DEFAULT_WHITE_NAME, defaultBlackName, sanitizeStoredName } from './names';
 import { isGameOverReason, sanitizeHistory, type HistoryRecord } from './history';
 import { sanitizeSettings, type Settings } from './settings';
 import { isDecimalU64 } from './seed';
@@ -27,6 +28,9 @@ export interface SaveExtras {
   gameOverReason: GameOverReason | null;
   /** QA fixture id when the match was started with `?fixture=`; else null. */
   fixture: string | null;
+  /** Names captured when the table started; old saves get the persona defaults. */
+  whiteName: string;
+  blackName: string;
 }
 
 export interface SaveFile {
@@ -108,6 +112,8 @@ export function sanitizeSave(raw: unknown): SaveFile | null {
       diceNonce: nonNegInt(extrasRaw.diceNonce, 0),
       gameOverReason: isGameOverReason(extrasRaw.gameOverReason) ? extrasRaw.gameOverReason : null,
       fixture: parseFixture(typeof extrasRaw.fixture === 'string' ? extrasRaw.fixture : null),
+      whiteName: sanitizeStoredName(extrasRaw.whiteName, DEFAULT_WHITE_NAME),
+      blackName: sanitizeStoredName(extrasRaw.blackName, defaultBlackName(mode)),
     },
   };
 }

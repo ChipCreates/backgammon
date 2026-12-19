@@ -2,7 +2,7 @@ import { parseFixture } from './fixtures';
 import { parseSeed } from './seed';
 import type { GameMode, Route } from './types';
 
-export const ROUTES: readonly Route[] = ['lobby', 'table', 'settings'];
+export const ROUTES: readonly Route[] = ['lobby', 'table', 'profiles', 'settings'];
 export const MATCH_TARGETS: readonly number[] = [3, 5, 7, 11];
 export const DEFAULT_TARGET = 7;
 
@@ -23,7 +23,7 @@ export interface AppQuery {
 /** Map a raw location hash (`#/table`, `#table`, `#/settings?x`) to a route. */
 export function parseRoute(hash: string): Route {
   const stripped = hash.replace(/^#\/?/, '').split('?')[0]?.split('/')[0]?.trim().toLowerCase() ?? '';
-  if (stripped === 'table' || stripped === 'settings' || stripped === 'lobby') {
+  if (stripped === 'table' || stripped === 'settings' || stripped === 'lobby' || stripped === 'profiles') {
     return stripped;
   }
   return 'lobby';

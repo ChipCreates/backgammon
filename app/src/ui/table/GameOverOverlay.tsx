@@ -1,10 +1,9 @@
 import { useEffect, useRef } from 'react';
 import type { TableView } from '../../game/controller';
-import { playerDisplayName } from '../../game/notation';
 import type { GameMode, Player } from '../../game/types';
 import { DiceFace } from '../Dice';
 import { Icon } from '../Icon';
-import { resultCopyFor } from './tableUi';
+import { nameFor, resultCopyFor } from './tableUi';
 
 interface GameOverOverlayProps {
   view: TableView;
@@ -17,15 +16,13 @@ interface GameOverOverlayProps {
 function TallySide({
   player,
   view,
-  mode,
   winner,
 }: {
   player: Player;
   view: TableView;
-  mode: GameMode;
   winner: Player;
 }) {
-  const name = player === 'white' ? 'Elena' : mode === 'computer' ? 'Computer' : 'Marcus';
+  const name = nameFor(view, player);
   const score = view.match.score[player === 'white' ? 0 : 1];
   return (
     <span className={`tally-side tally-side--${player}${winner === player ? ' is-winner' : ''}`}>
@@ -55,7 +52,7 @@ export function GameOverOverlay({ view, mode, onNextGame, onReview, onLobby }: G
   }
   const copy = resultCopyFor(view, mode);
   const winner = result.winner;
-  const winnerName = playerDisplayName(winner, mode);
+  const winnerName = nameFor(view, winner);
   const lastRoll = view.lastRoll;
 
   return (
@@ -79,14 +76,15 @@ export function GameOverOverlay({ view, mode, onNextGame, onReview, onLobby }: G
           {copy.detail}
         </p>
 
-        <div className="game-over-tally" aria-label={`Match score: Elena ${view.match.score[0]}, ${
-          mode === 'computer' ? 'Computer' : 'Marcus'
-        } ${view.match.score[1]}. Match to ${view.target}.`}>
-          <TallySide player="white" view={view} mode={mode} winner={winner} />
+        <div
+          className="game-over-tally"
+          aria-label={`Match score: ${view.whiteName} ${view.match.score[0]}, ${view.blackName} ${view.match.score[1]}. Match to ${view.target}.`}
+        >
+          <TallySide player="white" view={view} winner={winner} />
           <span className="tally-sep mono" aria-hidden="true">
             —
           </span>
-          <TallySide player="black" view={view} mode={mode} winner={winner} />
+          <TallySide player="black" view={view} winner={winner} />
         </div>
 
         {lastRoll !== null && (
