@@ -111,7 +111,7 @@ async function gotoHash(page, hash) {
 
 async function readResultsStore(page) {
   return page.evaluate(() => {
-    const raw = localStorage.getItem('tavla3d.results.v1');
+    const raw = localStorage.getItem('tabula.results.v1');
     if (raw === null) return { raw: null, store: { version: 1, results: [] } };
     try {
       return { raw, store: JSON.parse(raw) };
@@ -236,7 +236,7 @@ async function playToGameOver(page, maxActions = 500) {
   check(about.version === 'Version 0.1.0', 'About shows the package version', about.version);
   check(/Sovereign by design/i.test(about.text), 'About explains the sovereign/local-first stance');
   check(/No accounts, no network, no telemetry/i.test(about.text), 'About states no accounts/network/telemetry');
-  check(/What.s local/i.test(about.text) && /tavla3d\.results\.v1/.test(about.text), 'About documents local storage/keys');
+  check(/What.s local/i.test(about.text) && /tabula\.results\.v1/.test(about.text), 'About documents local storage/keys');
   check(/Credits & licences/i.test(about.text) && /Three\.js/i.test(about.text) && /Provenance/i.test(about.text), 'About credits licences and provenance honestly');
   check(/Real-GPU performance is unverified/i.test(about.text), 'About reports the unverified real-GPU gap');
   check(/Crawford/i.test(about.text) && /cap(?:ped)? at 64/i.test(about.text), 'About states the no-Crawford/64-cube rules scope');
@@ -386,11 +386,11 @@ async function playToGameOver(page, maxActions = 500) {
   await download.saveAs(exportedPath);
   await page.waitForTimeout(350);
   data = await readDataCard(page);
-  check(/^tavla3d-backup-\d{4}-\d{2}-\d{2}\.json$/.test(exportFilename), 'export downloads a dated tavla3d backup file', exportFilename);
+  check(/^tabula-backup-\d{4}-\d{2}-\d{2}\.json$/.test(exportFilename), 'export downloads a dated tabula backup file', exportFilename);
   check(/Backup downloaded/i.test(data.status), 'export shows a downloaded status', data.status);
   const exported = JSON.parse(readFileSync(exportedPath, 'utf8'));
-  check(exported.format === 'tavla3d-backup' && exported.version === 1, 'exported file has the versioned backup envelope', `${exported.format}/${exported.version}`);
-  check(exported.app?.name === 'Tavla 3D' && exported.app?.version === '0.1.0', 'backup records app name + version', JSON.stringify(exported.app));
+  check(exported.format === 'tabula-backup' && exported.version === 1, 'exported file has the versioned backup envelope', `${exported.format}/${exported.version}`);
+  check(exported.app?.name === 'Tabula' && exported.app?.version === '0.1.0', 'backup records app name + version', JSON.stringify(exported.app));
   check(typeof exported.exportedAt === 'string' && Number.isFinite(Date.parse(exported.exportedAt)), 'backup records an ISO export timestamp', String(exported.exportedAt));
   check(exported.profiles?.profiles?.length === 2 && exported.profiles?.opponents?.length === 1, 'backup includes profiles + opponents');
   check(exported.tables?.tables?.length === 0, 'backup includes the (empty) tables store');
@@ -414,7 +414,7 @@ async function playToGameOver(page, maxActions = 500) {
   await page.setInputFiles('[data-testid="data-import-input"]', invalidPath);
   await page.waitForTimeout(450);
   data = await readDataCard(page);
-  check(data.error.length > 0 && /not a Tavla 3D backup/i.test(data.error), 'invalid backup is rejected with a clear error', data.error);
+  check(data.error.length > 0 && /not a Tabula backup/i.test(data.error), 'invalid backup is rejected with a clear error', data.error);
   check(data.importDialog === false && data.players === 3 && data.cameraTop === 'true', 'invalid import changes nothing and opens no dialog');
 
   await page.setInputFiles('[data-testid="data-import-input"]', exportedPath);
@@ -512,7 +512,7 @@ async function playToGameOver(page, maxActions = 500) {
       ({ records }) => {
         try {
           if (!sessionStorage.getItem('seeded-results')) {
-            localStorage.setItem('tavla3d.results.v1', JSON.stringify({ version: 1, results: records }));
+            localStorage.setItem('tabula.results.v1', JSON.stringify({ version: 1, results: records }));
             sessionStorage.setItem('seeded-results', '1');
           }
         } catch {
@@ -542,7 +542,7 @@ async function playToGameOver(page, maxActions = 500) {
     await context.addInitScript(() => {
       try {
         if (!sessionStorage.getItem('corrupt-results')) {
-          localStorage.setItem('tavla3d.results.v1', '{not valid json');
+          localStorage.setItem('tabula.results.v1', '{not valid json');
           sessionStorage.setItem('corrupt-results', '1');
         }
       } catch {

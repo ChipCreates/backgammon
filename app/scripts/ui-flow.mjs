@@ -1,5 +1,5 @@
 /**
- * End-to-end gameplay verification for the Tavla 3D table.
+ * End-to-end gameplay verification for the Tabula table.
  *
  * Uses the real wasm engine through the UI, DOM-clicking the accessible
  * "Moves" controls (the same handlers as BoardScene selection) so it is fast
@@ -304,7 +304,7 @@ async function waitForState(page, predicate, timeout = 4000) {
   const { context, page } = await newPage({ width: 1024, height: 768 }, () => {
     try {
       if (!sessionStorage.getItem('corrupt-injected')) {
-        localStorage.setItem('tavla3d.save.v1', '{not valid json');
+        localStorage.setItem('tabula.save.v1', '{not valid json');
         sessionStorage.setItem('corrupt-injected', '1');
       }
     } catch {
@@ -320,7 +320,7 @@ async function waitForState(page, predicate, timeout = 4000) {
   );
   check(notices.some((t) => /discarded/i.test(t)), 'corrupt save produces a visible notice', notices.join(' | ').slice(0, 140));
   check((await page.locator('[data-testid="table-item"]').count()) === 0, 'corrupt legacy save is not offered as a table');
-  const stored = await page.evaluate(() => localStorage.getItem('tavla3d.save.v1'));
+  const stored = await page.evaluate(() => localStorage.getItem('tabula.save.v1'));
   check(stored === null || stored.length < 10, 'corrupt legacy payload was cleared', String(stored)?.slice(0, 40));
   await context.close();
 }

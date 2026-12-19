@@ -1,10 +1,10 @@
-# Tavla 3D — Backgammon
+# Tabula — Backgammon
 
 An offline, local-table backgammon game with a photoreal 3D board built from the
 user's texture pack in Blender/Cycles and rendered in Three.js, wrapped in the
-"Tavla 3D" Stitch HUD.
+Tabula HUD adapted from the Stitch designs.
 
-![Tavla 3D — walnut and emerald table](docs/screenshots/desktop-table.png)
+![Tabula — walnut and emerald table](docs/screenshots/desktop-table.png)
 
 ## Screenshots
 
@@ -22,7 +22,7 @@ software raster's low frame rate.
 | ![Phone table](docs/screenshots/phone-table.png) Phone table (390×884) | ![Phone lobby](docs/screenshots/phone-lobby.png) Phone lobby |
 | ![Phone profiles](docs/screenshots/phone-profiles.png) Phone profiles | ![Tablet table](docs/screenshots/tablet-table.png) Tablet table (1024×768) |
 | ![Local leaderboards](docs/screenshots/desktop-leaderboard.png) Local leaderboards (seeded local records) | ![Rules & how to play](docs/screenshots/desktop-rules.png) In-app rules reference with numbered board |
-| ![About Tavla 3D](docs/screenshots/desktop-about.png) About (sovereignty, data, credits, honest limits) | ![Your data](docs/screenshots/desktop-data-card.png) Your data: export, import, clear-all |
+| ![About Tabula](docs/screenshots/desktop-about.png) About (sovereignty, data, credits, honest limits) | ![Your data](docs/screenshots/desktop-data-card.png) Your data: export, import, clear-all |
 | ![Phone leaderboards](docs/screenshots/phone-leaderboard.png) Phone leaderboards | |
 
 The Cycles beauty render used as the Lobby/Settings hero is
@@ -35,8 +35,9 @@ The Cycles beauty render used as the Lobby/Settings hero is
 - Frontend: React + Vite + TypeScript; Three.js table under `app/src/three/`.
 - Art: Blender 5.3 script (`tools/blender/build_board.py`) authoring geometry,
   UVs, PBR texture derivatives, Cycles AO/lightmap bakes and the beauty render.
-- HUD: adapted from the Stitch "Tavla 3D" designs in `assets/designs/`,
-  desktop / tablet / phone layouts, self-hosted fonts and icons.
+- HUD: adapted from the Stitch designs in `assets/designs/` (generated under
+  the game's former name; brand text was updated in-repo for the Tabula
+  rebrand), desktop / tablet / phone layouts, self-hosted fonts and icons.
 - Platform: a shared WebGL2 hardware probe (`app/src/platform/hardware.ts`)
   classifies GPU vs software rendering and drives scene quality; local profiles,
   named computer opponents and up to 8 saved tables live on this device.
@@ -79,7 +80,7 @@ Useful URLs during review:
 - `#/profiles` — manage local players and name computer opponents
 - `#/rules` — Rules & how to play with a numbered board diagram (also linked
   from footer, About and empty leaderboard states)
-- `#/about` — what Tavla 3D is, the local-first/sovereign promise, data keys,
+- `#/about` — what Tabula is, the local-first/sovereign promise, data keys,
   honest limits, credits/licenses and help links
 - `#/settings` — table settings, detected hardware and **Your data**
   (export/import backup, clear all local data)
@@ -142,7 +143,7 @@ GPU FPS remains unmeasured).
   note on the Profiles screen). This keeps a table record self-contained.
 - **Local tables**: every started match is a table, autosaved after every
   action; up to **8** tables are kept in `localStorage` under
-  `tavla3d.tables.v1`. The Lobby list shows captured names, mode, target,
+  `tabula.tables.v1`. The Lobby list shows captured names, mode, target,
   score, game number, phase/turn and relative save age. **Open table** restores
   the exact saved state; **Terminate** opens an accessible confirmation dialog
   (Cancel keeps it; Terminate removes only that table and closes the live
@@ -151,8 +152,8 @@ GPU FPS remains unmeasured).
   session opens the saved active/most-recent table, or starts fresh if none
   exist. A full page reload of the Lobby keeps all tables; opening one restores
   its exact pips, dice remaining, cube, turn and match score.
-- **Storage**: `tavla3d.profiles.v1`, `tavla3d.tables.v1`,
-  `tavla3d.settings.v1`. The legacy single-save key `tavla3d.save.v1` is read
+- **Storage**: `tabula.profiles.v1`, `tabula.tables.v1`,
+  `tabula.settings.v1`. The legacy single-save key `tabula.save.v1` is read
   once and migrated into a Local table, then removed. A fully corrupt profiles,
   tables or legacy payload is discarded with a visible notice and never crashes
   the app; in a partly unreadable tables store, valid records are kept and the
@@ -167,7 +168,7 @@ GPU FPS remains unmeasured).
 
 ### Local Leaderboards, results ledger and data ownership (Phase 1)
 
-- **Results ledger** (`tavla3d.results.v1`): every completed **non-fixture**
+- **Results ledger** (`tabula.results.v1`): every completed **non-fixture**
   game adds one record with captured names + identities (local profile / named
   computer opponent / Guest), winner, points, cube value, win kind, match score
   after the game, mode, target and a stable per-game key. The ledger is separate
@@ -189,7 +190,7 @@ GPU FPS remains unmeasured).
   the full ledger. Leaderboards are local records of completed games on this
   device — not an online ranking.
 - **Settings → Your data:** downloads a pretty-printed JSON backup
-  (`tavla3d-backup-YYYY-MM-DD.json` with `format`, `version`, `exportedAt`,
+  (`tabula-backup-YYYY-MM-DD.json` with `format`, `version`, `exportedAt`,
   `app`, profiles/opponents, tables, results, settings) and imports one back.
   Import validates the envelope + all four stores with the same sanitizers used
   at boot, shows a confirmation with the file's app/counts, rejects invalid
@@ -286,7 +287,7 @@ Outputs:
   The wooden dice cups are staged in the poster and the `.blend`; they are not
   part of the playable GLBs.
 
-The editable Blender source is saved to `assets/3d/tavla_board.blend`.
+The editable Blender source is saved to `assets/3d/tabula_board.blend`.
 `docs/3d-art-direction.md` is the working art/technical contract;
 `docs/3d-assets.md` records the actual build, bake settings, sizes and known
 deviations. `docs/threejs-blender-integration.md` is the user-supplied
@@ -322,6 +323,7 @@ npm run ui-audit                     # screenshots + console/overflow/hardware a
 npm run ui-flow                      # core real-wasm gameplay E2E (undo/resume/cube/match/corrupt save/bot)
 npm run ui-followup                  # hardware display, profiles, named opponents, multi-table + terminate, migration, corrupt stores
 npm run ui-phase1                    # Phase 1: real game result + leaderboard, undo/redo ledger, terminate survival, export/import/clear, About/Rules
+npm run ui-rebrand                   # Tabula rename: legacy storage/backup migration, new export format, brand checks
 ```
 
 In this sandbox, the default cache/temp under `/home/user` is read-only, so
@@ -343,19 +345,26 @@ the recorded ledger + leaderboards, undo removal/redo idempotence, survival
 across table termination, the full backup flow (download, invalid file, cancel,
 replace/reload, clear-all/cancel), seeded computer-opponent rows, corrupt
 results handling, and About/Rules content + links.
+`app/scripts/ui-rebrand.mjs` simulates the pre-rename storage layout (all
+legacy keys), verifies the one-time migration to `tabula.*` and removal of the
+old keys (profiles, settings, tables, results), checks the legacy single save
+still becomes a table, verifies new `tabula-backup` exports and legacy
+`tavla3d-backup` import with the rename warning, and asserts the visible brand
+(no old brand on Lobby/About) and new storage keys.
 
-Final verification evidence from the completed Phase 1 build:
+Final verification evidence from the completed Phase 1 + Tabula rebrand build:
 
 - `npx tsc --noEmit`: pass · `npm run lint` (whole app): pass · `npm test`:
-  **14 files, 277 tests pass** (59 hardware, 56 scene, 27 controller, 30 UI
-  helpers, 21 tables, 19 profiles, 16 results, 16 backup, 15 phase-1 identity,
-  13 result-sync, 3 bridge, 2 wasm-parity) ·
+  **15 files, 286 tests pass** (59 hardware, 56 scene, 27 controller, 30 UI
+  helpers, 21 tables, 19 profiles, 17 backup, 16 results, 15 phase-1 identity,
+  13 result-sync, 8 storage-migration, 3 bridge, 2 wasm-parity) ·
   `npm run build`: pass (one >500 kB JS chunk warning; 1.16 MB minified / 312 kB
   gzip) · `npm run webgl-smoke`: mean diff 0 / max 0.
 - `npm run ui-audit`: PASS at 1440×1024, 1024×768, 390×884 on both the dev
   server and the production `vite preview` build — Lobby/Table/Settings/
   Profiles/Leaderboards/Rules/About captured (with the data card on Settings),
   no page/console/request errors, no horizontal overflow, `boardReady=true`,
+  brand checks pass (title/wordmark `Tabula`, no old brand in visible text),
   hardware attributes present (`software/low/software` and the SwiftShader
   renderer on this machine), Settings "Software fallback".
 - `npm run ui-flow`: PASS on dev and production preview — normal flow,
@@ -369,6 +378,13 @@ Final verification evidence from the completed Phase 1 build:
   settings, profiles, results, leaderboard), clear-all cancel/confirm resets
   defaults, seeded computer-opponent rows + match-ended badge, corrupt-results
   notice/empty leaderboard, About/Rules content and footer/nav links.
+- `npm run ui-rebrand`: PASS on dev and production preview — pre-rename
+  profiles/settings/tables/results keys move to `tabula.*` and the old keys are removed; the migrated leaderboard
+  ranks Elena V. and Rita B.; a pre-rename `tavla3d.save.v1` still becomes a
+  Local table; new export is `tabula-backup-YYYY-MM-DD.json` with app name
+  Tabula; a pre-rename backup imports with a rename warning, restores the
+  exported profiles/settings and leaves only `tabula.*` keys; Lobby/Footer/
+  About show Tabula with no old brand.
 - `npm run ui-followup`: PASS on dev and production preview — hardware display
   consistency, profiles/opponents CRUD + validation + delete/cancel +
   active/default fallback, named human/computer names in player cards and
@@ -377,7 +393,7 @@ Final verification evidence from the completed Phase 1 build:
   legacy-save migration, corrupt tables/profiles stores, and starting a match
   after discarding corrupt data. Capacity 8 was additionally exercised (blocked
   with notice, terminate frees a slot, start works) and a real pre-follow-up
-  `tavla3d.save.v1` fixture migrated/restored.
+  `tabula.save.v1` fixture migrated/restored.
 - Hardware-specific evidence (three-scene): 59 classifier/probe tests; headless
   SwiftShader reports software with 1024 shadow map and idle 0 renders; a
   spoofed NVIDIA RTX 3080 renderer string produced `hardware/high/quality =
@@ -391,11 +407,13 @@ Final verification evidence from the completed Phase 1 build:
 - Corpus validator: 37 cases pass. Original asset manifest/budget: 2,286,776
   bytes of 3,145,728 pass (the 3D payload lives under `app/public/3d/`, not
   `assets/build/`).
-- Blender `validate_assets.py`: 224 checks, 0 warnings, 0 failures. Khronos
-  glTF validator on the final GLBs: 0 errors / 0 warnings (only expected
-  unused-UV infos because textures are external); board 8,655 tris / 2 UV
-  sets, pieces 12,383 tris / 1 UV set. Runtime 3D payload ≈ 14.1 MB (8.1 MB
-  textures, 4.0 MB HDR lightmap, 0.58 MB AO, 0.67 MB GLBs).
+- Blender `validate_assets.py` (rebrand rebuild): **227 checks**, 0 warnings,
+  0 failures, including asset id `tabula-board`, no former brand in the
+  manifest and plaque engraving `TABULA`. Khronos glTF validator on the final
+  GLBs: 0 errors / 0 warnings (only expected unused-UV infos because textures
+  are external); board 8,934 tris / 2 UV sets, pieces 12,383 tris / 1 UV set.
+  Runtime 3D payload ≈ 14.1 MB (8.4 MB textures, 4.0 MB HDR lightmap, 0.58 MB
+  AO, 0.69 MB GLBs, 0.19 MB preview, 0.02 MB manifest).
 
 Note on headless performance: Chromium here uses software WebGL
 (SwiftShader). The scene now detects that, requests the high-performance
@@ -410,6 +428,24 @@ for deterministic screenshots; the E2E scripts use reduced motion.
 Rust and wasm layering rules live in `.rules`; the 3D work is a frontend/asset
 layer and does not change `bg-core`, `bg-wasm`, or the rule corpus.
 
+## Rename compatibility (Tavla 3D → Tabula)
+
+This release renames the game to **Tabula**. The engine, rules, assets and
+features are unchanged; the board plaque, hero render, UI, package/product
+metadata, Stitch reference labels, docs and screenshots carry the new name.
+
+Existing local data is **migrated automatically**: pre-rename `tavla3d.*`
+storage keys are moved once to the `tabula.*` keys at boot and the old keys are
+removed (profiles/opponents, tables, results ledger, settings and the legacy
+single save). Old `tavla3d-backup` JSON files remain importable and are written
+under the new keys; new exports use `tabula-backup` and
+`tabula-backup-YYYY-MM-DD.json`. Backup import and Clear all local data remove
+both current and pre-rename keys. Git history is not rewritten and still
+contains the former name.
+
+See [docs/rebrand-tabula.md](docs/rebrand-tabula.md) for the full mapping and
+legacy exceptions.
+
 ## Repository map
 
 ```
@@ -421,7 +457,7 @@ app/src/ui/             Lobby/Table/Profiles/Settings/Leaderboard/About/Rules
 app/src/three/          Three.js table scene, manifest/layout/picking/selection
 app/src/platform/       PlatformBridge + shared WebGL2 hardware probe
 app/src/styles/         design tokens + responsive HUD CSS
-app/scripts/            ui-audit, ui-flow, ui-followup, ui-phase1, webgl-smoke harnesses
+app/scripts/            ui-audit, ui-flow, ui-followup, ui-phase1, ui-rebrand, webgl-smoke harnesses
 app/public/3d/          runtime 3D models, bakes, textures, manifest, preview
 tools/blender/          reproducible Blender build + texture derivation
 assets/raw, assets/build user's original textures + normalized WebP assets
@@ -454,17 +490,17 @@ docs/                   rules, architecture, ADRs, 3D art direction/pipeline
   demand rendering.
 - **Profiles/opponents:** local identities only — no accounts, online stats, ELO
   or network. Local leaderboard records are the only stats and live in
-  `tavla3d.results.v1`. Defaults preserve the Stitch personas (Elena V. active,
+  `tabula.results.v1`. Defaults preserve the Stitch personas (Elena V. active,
   Marcus K. second player, Computer opponent). Names are captured into a table at
   start; renames apply to future tables/header and to current leaderboard rows,
   not to existing tables or the captured names in Recent results. Limits: 8
   profiles, 8 opponents, 8 tables (implementation limits, surfaced in the UI).
-- **Tables/termination:** every started match is a table in `tavla3d.tables.v1`;
+- **Tables/termination:** every started match is a table in `tabula.tables.v1`;
   Terminate from the Lobby list deletes that table's saved match/game progress
   after a confirmation and closes the live session if it was active. It does not
   add an in-table destructive action. `#/table` with no live session opens the
   active/most-recent saved table or starts fresh; `?seed=` starts a fresh
-  deterministic table. The old `tavla3d.save.v1` is migrated once into a table.
+  deterministic table. The old `tabula.save.v1` is migrated once into a table.
 - **Results/leaderboard decisions:** the ledger is separate from the 8-table store
   and survives termination/reload. One record per completed non-fixture game,
   keyed by `tableId:gameKey`; `gameKey = seedBase-(seedCursor−1)` changes on Next
@@ -477,7 +513,7 @@ docs/                   rules, architecture, ADRs, 3D art direction/pipeline
   game-over table is counted when reopened/reconciled; earlier games in a
   match that was already partly completed cannot be reconstructed from a single
   snapshot. No online ranking/ELO is claimed.
-- **Data ownership decisions:** backup = pretty JSON (`tavla3d-backup`, version 1)
+- **Data ownership decisions:** backup = pretty JSON (`tabula-backup`, version 1)
   with profiles/opponents, tables, results and settings; export is a local file
   download; import validates the envelope and all four stores with the boot
   sanitizers, confirms with app/file/counts, replaces all local data + settings,

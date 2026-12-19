@@ -101,7 +101,7 @@ async function readProfiles(page) {
     })),
     profileError: document.querySelector('[data-testid="profile-error"]')?.textContent?.trim() ?? null,
     opponentError: document.querySelector('[data-testid="opponent-error"]')?.textContent?.trim() ?? null,
-    stored: localStorage.getItem('tavla3d.profiles.v1'),
+    stored: localStorage.getItem('tabula.profiles.v1'),
   }));
 }
 
@@ -573,7 +573,7 @@ async function rollOpeningAndMove(page) {
 /* 6. Legacy single-save migration                                     */
 /* ------------------------------------------------------------------ */
 {
-  console.log('\n[6] legacy tavla3d.save.v1 migration');
+  console.log('\n[6] legacy tabula.save.v1 migration');
   const { context, page } = await newPage();
   watch(page, 'migration');
   await page.goto(`${APP_URL}/?seed=${SEED}#/lobby`, { waitUntil: 'domcontentloaded' });
@@ -583,20 +583,20 @@ async function rollOpeningAndMove(page) {
   await rollOpeningAndMove(page);
   await gotoHash(page, '#/lobby');
   await waitLobby(page);
-  const tablesRaw = await page.evaluate(() => localStorage.getItem('tavla3d.tables.v1'));
+  const tablesRaw = await page.evaluate(() => localStorage.getItem('tabula.tables.v1'));
   const tablesStore = JSON.parse(tablesRaw ?? '{}');
   const save = tablesStore.tables?.[0]?.save;
   check(save !== undefined, 'a real SaveFile was captured from the new tables store');
   if (save !== undefined) {
     await page.evaluate((legacySave) => {
-      localStorage.removeItem('tavla3d.tables.v1');
-      localStorage.setItem('tavla3d.save.v1', legacySave);
+      localStorage.removeItem('tabula.tables.v1');
+      localStorage.setItem('tabula.save.v1', legacySave);
     }, JSON.stringify(save));
     await page.reload({ waitUntil: 'domcontentloaded' });
     await waitLobby(page);
     await page.waitForTimeout(600);
     const lobby = await readLobby(page);
-    const legacyKey = await page.evaluate(() => localStorage.getItem('tavla3d.save.v1'));
+    const legacyKey = await page.evaluate(() => localStorage.getItem('tabula.save.v1'));
     check(lobby.tables.length === 1, 'legacy save migrates into one Local table', String(lobby.tables.length));
     check(lobby.tables[0]?.names === 'Elena V. vs Marcus K.', 'migrated table uses the default captured names', String(lobby.tables[0]?.names));
     check(lobby.tables[0]?.phase.includes('mid-turn'), 'migrated table summary reflects the saved turn', String(lobby.tables[0]?.phase));
@@ -619,7 +619,7 @@ async function rollOpeningAndMove(page) {
     const { context, page } = await newPage({ width: 1024, height: 768 }, () => {
       try {
         if (!sessionStorage.getItem('corrupt-tables-injected')) {
-          localStorage.setItem('tavla3d.tables.v1', '{not valid json');
+          localStorage.setItem('tabula.tables.v1', '{not valid json');
           sessionStorage.setItem('corrupt-tables-injected', '1');
         }
       } catch {
@@ -643,7 +643,7 @@ async function rollOpeningAndMove(page) {
     const { context, page } = await newPage({ width: 1024, height: 768 }, () => {
       try {
         if (!sessionStorage.getItem('corrupt-profiles-injected')) {
-          localStorage.setItem('tavla3d.profiles.v1', '{not valid json');
+          localStorage.setItem('tabula.profiles.v1', '{not valid json');
           sessionStorage.setItem('corrupt-profiles-injected', '1');
         }
       } catch {

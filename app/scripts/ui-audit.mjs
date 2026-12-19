@@ -1,5 +1,5 @@
 /**
- * Visual + console audit for the Tavla 3D app.
+ * Visual + console audit for the Tabula app.
  *
  * Captures Lobby, Table and Settings at the three Stitch reference viewports
  * with a deterministic seed, and fails on page errors, console errors, failed
@@ -92,6 +92,12 @@ async function metrics(page) {
       scrollWidth: el.scrollWidth,
       scrollHeight: el.scrollHeight,
       overflowX: el.scrollWidth > window.innerWidth + 1,
+      brand: {
+        title: document.title,
+        tabula: /Tabula/.test(document.body.innerText),
+        oldBrand: /Tavla/i.test(document.body.innerText),
+        wordmark: document.querySelector('.brand-name')?.textContent?.trim() ?? null,
+      },
       selectors: {
         app: !!document.querySelector('[data-testid="app-shell"]'),
         lobby: !!document.querySelector('[data-testid="lobby-screen"]'),
@@ -113,6 +119,12 @@ async function metrics(page) {
       },
     };
   });
+}
+
+function checkBrand(view, m) {
+  if (!m.brand.tabula) note(view.name, 'error', 'Tabula brand is not visible on the screen');
+  if (m.brand.oldBrand) note(view.name, 'error', 'old brand text is still visible on the screen');
+  if (!m.brand.title.includes('Tabula')) note(view.name, 'error', `document.title does not include Tabula: ${m.brand.title}`);
 }
 
 for (const view of VIEWPORTS) {
@@ -144,8 +156,10 @@ for (const view of VIEWPORTS) {
   await capture(page, view, 'lobby');
   let m = await metrics(page);
   console.log(`metrics lobby: ${JSON.stringify(m)}`);
+  checkBrand(view, m);
   if (!m.selectors.lobby) note(view.name, 'error', 'lobby-screen testid missing');
   if (m.overflowX) note(view.name, 'error', 'horizontal overflow on lobby');
+  if (m.brand.wordmark !== 'Tabula') note(view.name, 'error', `header wordmark is not Tabula: ${m.brand.wordmark}`);
 
   // Table ---------------------------------------------------------------
   const start = page.locator('[data-testid="start-match"]').first();
@@ -172,6 +186,7 @@ for (const view of VIEWPORTS) {
   await capture(page, view, 'table');
   m = await metrics(page);
   console.log(`metrics table: ${JSON.stringify(m)}`);
+  checkBrand(view, m);
   if (!m.selectors.table) note(view.name, 'error', 'table-screen testid missing');
   if (m.selectors.boardError) note(view.name, 'error', `board error: ${m.selectors.boardError}`);
   if (m.overflowX) note(view.name, 'error', 'horizontal overflow on table');
@@ -211,6 +226,7 @@ for (const view of VIEWPORTS) {
   await capture(page, view, 'settings');
   m = await metrics(page);
   console.log(`metrics settings: ${JSON.stringify(m)}`);
+  checkBrand(view, m);
   if (!m.selectors.settings) note(view.name, 'error', 'settings-screen testid missing');
   if (m.overflowX) note(view.name, 'error', 'horizontal overflow on settings');
   if (!m.selectors.hardwareStatus) note(view.name, 'error', 'hardware-status missing on settings');
@@ -224,6 +240,7 @@ for (const view of VIEWPORTS) {
   await capture(page, view, 'profiles');
   m = await metrics(page);
   console.log(`metrics profiles: ${JSON.stringify(m)}`);
+  checkBrand(view, m);
   if (!m.selectors.profiles) note(view.name, 'error', 'profiles-screen testid missing');
   if (m.overflowX) note(view.name, 'error', 'horizontal overflow on profiles');
 
@@ -238,6 +255,7 @@ for (const view of VIEWPORTS) {
     await settle(page, 500);
     await capture(page, view, screen);
     m = await metrics(page);
+    checkBrand(view, m);
     if (!m.selectors[screen]) note(view.name, 'error', `${screen}-screen testid missing`);
     if (m.overflowX) note(view.name, 'error', `horizontal overflow on ${screen}`);
     if (view.name === 'desktop') {
