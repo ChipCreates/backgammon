@@ -11,18 +11,22 @@
 //!   frozen before rule code lands.
 //! - Phase 1: types only — [`Player`], [`Position`], [`Cube`], [`rng`].
 //!   Phase 2: [`moves`] — single-move legality (§3, §4, §6).
-//!   Phase 3 (this layer): [`generate`] — play generation with maximality
+//!   Phase 3: [`generate`] — play generation with maximality
 //!   (§5), move application, and the turn-state API (§4.3).
-//!   Dice rolling, the game state machine, and scoring land in later
-//!   phases against the corpus.
+//!   Phase 4 (this layer): [`dice`] — uniform draws with rejection sampling
+//!   (ADR 0013); the game state machine, scoring, and cube legality land in
+//!   the modules that follow against the corpus.
 //! - Gameplay randomness uses [`rng`], never `rand`'s default algorithms.
 #![forbid(unsafe_code)]
 
+pub mod dice;
 pub mod generate;
 pub mod moves;
 pub mod player;
 pub mod position;
 pub mod rng;
+
+pub use dice::{is_double, roll_die, roll_pair};
 
 pub use generate::{apply_move, apply_play, legal_next_moves, legal_plays, DiceRemaining, Play};
 pub use moves::{legal_moves, Location, Move};
