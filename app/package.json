@@ -19,6 +19,7 @@
     "ui-followup": "node scripts/ui-followup.mjs",
     "ui-phase1": "node scripts/ui-phase1.mjs",
     "ui-rebrand": "node scripts/ui-rebrand.mjs",
+    "ui-interaction": "node scripts/ui-interaction.mjs",
     "tauri": "tauri"
   },
   "dependencies": {

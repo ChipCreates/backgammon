@@ -94,7 +94,11 @@ The table subtitle and lobby label the fixture ("Test fixture: …"), the fixtur
 is stored in the save, and normal play without the query param is unaffected.
 `?mode=computer` picks the casual bot. These exist so endgame, match-end,
 bear-off and bar-entry UI paths can be verified quickly; they are also what the
-E2E script uses.
+E2E script uses. On fixture pages the scene is exposed as
+`window.__tabulaTableScene` (dev builds always; production only under a
+`?fixture=` URL) so `ui-interaction.mjs` can compute canvas/touch coordinates
+and verify real point/off-tray clicks against the production bundle. Ordinary
+pages expose no scene handle.
 
 ### Hardware detection and GPU use
 
@@ -221,9 +225,10 @@ npm run preview -- --host 127.0.0.1 --port 4173
 ```
 
 The 3D table is interactive: click/tap a checker with a legal move, then a
-highlighted destination. Orbit with drag, zoom with the wheel/pinch; use the
-camera button for iso/top/low. When a selected checker can bear off, a **Bear
-off** action appears (or press `B`). `M` toggles the accessible move list,
+highlighted destination — or tap the highlighted off tray / right edge when a
+selected checker can bear off. Orbit with drag, zoom with the wheel/pinch; use
+the camera button for iso/top/low. A **Bear off** action and the `B` shortcut
+remain available as alternates. `M` toggles the accessible move list,
 which lists every legal next move as a keyboard/screen-reader-friendly button.
 Roll dice in the action bar; undo uses exact engine snapshots; settings and
 in-progress games persist locally.
@@ -237,6 +242,8 @@ in-progress games persist locally.
   scores applied to the match. No Crawford rule.
 - Match lengths 3/5/7/11 (or single-game 1 via the query); first to the target
   wins. Next game / next match flows.
+- Bear-off is available by tapping the highlighted off tray / right edge, the
+  **Bear off** action, or `B`; all three apply the same legal off move.
 - Undo restores exact `(position, dice remaining, cube, turn, match score)`
   state; it is bounded and covers roll/move/pass/cube/game end.
 - Local profiles and named computer opponents (defaults: Elena V., Marcus K.,
@@ -324,6 +331,7 @@ npm run ui-flow                      # core real-wasm gameplay E2E (undo/resume/
 npm run ui-followup                  # hardware display, profiles, named opponents, multi-table + terminate, migration, corrupt stores
 npm run ui-phase1                    # Phase 1: real game result + leaderboard, undo/redo ledger, terminate survival, export/import/clear, About/Rules
 npm run ui-rebrand                   # Tabula rename: legacy storage/backup migration, new export format, brand checks
+npm run ui-interaction               # canvas/touch regression: tap highlighted off tray to bear off; right-edge point destination
 ```
 
 In this sandbox, the default cache/temp under `/home/user` is read-only, so
@@ -351,6 +359,11 @@ old keys (profiles, settings, tables, results), checks the legacy single save
 still becomes a table, verifies new `tabula-backup` exports and legacy
 `tavla3d-backup` import with the rename warning, and asserts the visible brand
 (no old brand on Lobby/About) and new storage keys.
+`app/scripts/ui-interaction.mjs` drives real canvas pointer/touch clicks (not the
+accessible move buttons): it selects a checker and clicks the highlighted off
+tray to bear off on desktop, taps the tray on a phone touch context, and enters
+from the bar onto far-right point 24. This is the regression for the reported
+“tray highlights but the tap does nothing” bug.
 
 Final verification evidence from the completed Phase 1 + Tabula rebrand build:
 
@@ -378,6 +391,9 @@ Final verification evidence from the completed Phase 1 + Tabula rebrand build:
   settings, profiles, results, leaderboard), clear-all cancel/confirm resets
   defaults, seeded computer-opponent rows + match-ended badge, corrupt-results
   notice/empty leaderboard, About/Rules content and footer/nav links.
+- `npm run ui-interaction`: PASS on dev and production preview — desktop click
+  on the highlighted off tray bears off and ends the game; bar → right-edge
+  point 24 works on the canvas; phone touch tap on the off tray bears off.
 - `npm run ui-rebrand`: PASS on dev and production preview — pre-rename
   profiles/settings/tables/results keys move to `tabula.*` and the old keys are removed; the migrated leaderboard
   ranks Elena V. and Rita B.; a pre-rename `tavla3d.save.v1` still becomes a
@@ -457,7 +473,7 @@ app/src/ui/             Lobby/Table/Profiles/Settings/Leaderboard/About/Rules
 app/src/three/          Three.js table scene, manifest/layout/picking/selection
 app/src/platform/       PlatformBridge + shared WebGL2 hardware probe
 app/src/styles/         design tokens + responsive HUD CSS
-app/scripts/            ui-audit, ui-flow, ui-followup, ui-phase1, ui-rebrand, webgl-smoke harnesses
+app/scripts/            ui-audit, ui-flow, ui-followup, ui-phase1, ui-rebrand, ui-interaction, webgl-smoke harnesses
 app/public/3d/          runtime 3D models, bakes, textures, manifest, preview
 tools/blender/          reproducible Blender build + texture derivation
 assets/raw, assets/build user's original textures + normalized WebP assets

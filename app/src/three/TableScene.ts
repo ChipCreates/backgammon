@@ -10,8 +10,8 @@
  *   - click vs drag: pointer travel ≤ 7 CSS px (and not part of a multi-touch)
  *   - legal source → onSelect(source); same source again → onSelect(null)
  *   - with a selection, a legal destination → onMove(matching MoveDto)
- *   - destinations beat sources; off/bear-off is applied by the UI (never
- *     emitted from here)
+ *   - destinations beat sources; a legal bear-off is emitted when the
+ *     highlighted off tray is clicked (same onMove path as point moves)
  */
 
 import * as THREE from 'three';
@@ -1245,7 +1245,8 @@ export class TableScene {
     this.pulseFrozen = false;
     this.dirty = true;
 
-    // Bear-off tray zone (UI applies the move; we only show availability).
+    // Bear-off tray zone; clicking the highlighted tray applies the legal off
+    // move through resolveClick/onMove (the UI button remains an alternate).
     const offPossible = model.offAvailable && model.offPlayer !== null;
     kit.offFill.visible = offPossible;
     kit.offEdge.visible = offPossible;

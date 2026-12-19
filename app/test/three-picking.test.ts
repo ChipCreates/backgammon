@@ -312,9 +312,13 @@ describe('selection rules (legalMoves is authoritative)', () => {
     });
   });
 
-  it('never emits a move for the off tray (UI owns bear-off) and never emits illegal moves', () => {
-    // Off is available from the selection: keep the selection, no callback.
-    expect(resolveClick({ kind: 'off' }, legalMoves, P(1))).toEqual({ type: 'none' });
+  it('emits the legal bear-off when the highlighted off tray is clicked, and never emits illegal moves', () => {
+    // Off is available from the selected point: the tray is a destination like
+    // any highlighted point and emits the matching legal off move.
+    expect(resolveClick({ kind: 'off' }, legalMoves, P(1))).toEqual({ type: 'move', move: legalMoves[4] });
+    // The off move uses the selected source; a selection without an off move
+    // clears when the tray is clicked.
+    expect(resolveClick({ kind: 'off' }, legalMoves, P(4))).toEqual({ type: 'select', from: null });
     // Off is not available from the bar: clicking the tray clears.
     expect(resolveClick({ kind: 'off' }, legalMoves, BAR)).toEqual({ type: 'select', from: null });
     expect(resolveClick({ kind: 'off' }, legalMoves, null)).toEqual({ type: 'none' });

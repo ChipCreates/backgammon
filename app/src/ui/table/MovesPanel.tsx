@@ -131,8 +131,8 @@ export function MovesPanel({
             })}
           </ul>
           <p className="moves-hint">
-            On the board: select a checker, then a green destination. When a bear-off is available, press{' '}
-            <kbd>B</kbd> or use the Bear off button.
+            On the board: select a checker, then a green destination. When a bear-off is available, tap the
+            highlighted tray / right edge, press <kbd>B</kbd>, or use the Bear off button.
           </p>
         </>
       );

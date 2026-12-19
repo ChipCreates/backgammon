@@ -5,9 +5,10 @@
  * `legalMoves` is authoritative: we never offer a source that has no legal
  * move, and a destination always beats a source when a point is both.
  *
- * Off / bear-off: the UI applies bear-off via its own action, so the scene never
- * calls `onMove` for an off move (game-ui contract). It only highlights the
- * availability of an off move.
+ * Off / bear-off: when a selected checker has a legal off move, clicking the
+ * highlighted tray (the right-edge bear-off zone) emits that move through the
+ * same `onMove` path as every other move. The UI's Bear off button and `B`
+ * shortcut remain available as alternate actions.
  */
 
 import type { LocationDto, MoveDto, PositionDto } from './types';
@@ -62,8 +63,9 @@ export function offMoveFrom(legalMoves: readonly MoveDto[], from: LocationDto): 
  *  - same source again → deselect
  *  - with a selection, a legal destination → onMove (destination beats source)
  *  - click outside the playable board / on another non-source → deselect
- *  - off tray: never emits a move (UI applies bear-off); keeps a live selection
- *    so the user can press the UI's Bear off action.
+ *  - off tray: with a selection that has a legal bear-off, emits that off move
+ *    (the tray is the bear-off destination, just like a highlighted point);
+ *    otherwise clears the selection. No selection → no callback.
  */
 export function resolveClick(
   target: PickTarget,
@@ -73,8 +75,8 @@ export function resolveClick(
   const selected = selectedFrom !== null;
 
   if (target.kind === 'off') {
-    const offAvailable = selected && selectedFrom !== null && offMoveFrom(legalMoves, selectedFrom) !== null;
-    if (offAvailable) return { type: 'none' };
+    const offMove = selected && selectedFrom !== null ? offMoveFrom(legalMoves, selectedFrom) : null;
+    if (offMove !== null) return { type: 'move', move: offMove };
     return selected ? { type: 'select', from: null } : { type: 'none' };
   }
 

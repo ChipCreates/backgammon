@@ -169,7 +169,7 @@ export function statusTextFor(view: TableView, mode: GameMode, selectedFrom: Loc
   if (selectedFrom !== null) {
     const offMoves = offMovesFrom(view.legalMoves, selectedFrom);
     if (offMoves.length > 0) {
-      return 'Bear off available — take the checker off, or choose another move.';
+      return 'Bear off available — tap the highlighted tray or press B.';
     }
     const where = selectedFrom.kind === 'point' ? `point ${selectedFrom.point}` : 'the bar';
     if (isHumanTurn) {

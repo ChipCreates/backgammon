@@ -206,7 +206,11 @@ export function BoardScene(props: BoardSceneProps): React.JSX.Element {
         },
       });
       controllerRef.current = scene;
-      if (import.meta.env.DEV) {
+      // Dev always exposes the scene; a production build exposes it only on
+      // the labelled `?fixture=` QA pages so the interaction E2E can exercise
+      // real canvas clicks against the production bundle. Ordinary pages never
+      // expose it.
+      if (import.meta.env.DEV || new URLSearchParams(window.location.search).has('fixture')) {
         (window as unknown as Record<string, unknown>).__tabulaTableScene = scene;
       }
     } catch (error) {
@@ -224,7 +228,7 @@ export function BoardScene(props: BoardSceneProps): React.JSX.Element {
     }
     return () => {
       if (
-        import.meta.env.DEV &&
+        (import.meta.env.DEV || new URLSearchParams(window.location.search).has('fixture')) &&
         (window as unknown as Record<string, unknown>).__tabulaTableScene === scene
       ) {
         delete (window as unknown as Record<string, unknown>).__tabulaTableScene;
