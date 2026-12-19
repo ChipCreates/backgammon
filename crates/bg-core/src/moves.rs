@@ -163,10 +163,11 @@ fn need(point: u8, mover: Player) -> u8 {
 fn farthest_home_point(pos: &Position, mover: Player) -> Option<u8> {
     let mut best: Option<u8> = None;
     for p in 1..=24u8 {
-        if holds(pos, p, mover) && mover.is_home(p) {
-            if best.is_none_or(|b| need(p, mover) > need(b, mover)) {
-                best = Some(p);
-            }
+        if holds(pos, p, mover)
+            && mover.is_home(p)
+            && best.is_none_or(|b| need(p, mover) > need(b, mover))
+        {
+            best = Some(p);
         }
     }
     best
