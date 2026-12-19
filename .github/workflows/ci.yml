@@ -1,0 +1,106 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+  NODE_VERSION: "24"
+
+jobs:
+  verify:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      # wasm-pack and cargo-audit are not preinstalled on runners.
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-pack,cargo-audit
+
+      # Tauri on Linux needs WebKitGTK system libraries.
+      - name: Install Tauri Linux dependencies
+        if: matrix.os == 'ubuntu-latest'
+        run: >-
+          sudo apt-get update &&
+          sudo apt-get install -y
+          libwebkit2gtk-4.1-dev
+          libsoup-3.0-dev
+          libjavascriptcoregtk-4.1-dev
+
+      # --- WASM (before frontend types/tests: they import the generated pkg) ---
+      - name: WASM build (web target)
+        run: wasm-pack build crates/bg-wasm --target web
+
+      - name: WASM build (nodejs target, for frontend tests)
+        run: wasm-pack build crates/bg-wasm --target nodejs --out-dir pkg-node
+
+      # --- Frontend ---
+      - name: Frontend install
+        run: cd app && npm ci
+
+      # Tauri embeds frontendDist at compile time; build it before any cargo
+      # command that compiles bg-tauri.
+      - name: Frontend build
+        run: cd app && npm run build
+
+      - name: Frontend types
+        run: cd app && npx tsc --noEmit
+
+      - name: Frontend lint
+        run: cd app && npm run lint
+
+      - name: Frontend tests
+        run: cd app && npm test
+
+      # --- Rust ---
+      - name: Format
+        run: cargo fmt --check
+
+      - name: Lint
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Test
+        run: cargo test --workspace
+
+      # --- Dependency hygiene ---
+      - name: Dependency audit
+        run: cargo audit
+
+      - name: bg-core must not depend on wasm-bindgen or three.js
+        shell: bash
+        run: |
+          if cargo tree -p bg-core | grep -Ei 'wasm-bindgen|three'; then
+            echo "::error::bg-core dependency hygiene violated"
+            exit 1
+          fi
+
+      - name: Duplicate dependency report (informational)
+        run: cargo tree -d
+
+      # --- Shell artifact ---
+      - name: Tauri artifact build
+        run: cargo build -p bg-tauri
+
+      # --- Visual regression ---
+      # Baseline is generated on Linux/SwiftShader; software rasterizers differ
+      # across OSes, so the pixel-diff gate runs on Linux only for now.
+      # Per-platform baselines are an open decision.
+      - name: WebGL offscreen smoke test
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          cd app
+          npx playwright install chromium
+          npm run webgl-smoke
