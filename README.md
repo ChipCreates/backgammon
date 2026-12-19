@@ -21,6 +21,9 @@ software raster's low frame rate.
 | ![Desktop settings with hardware detection](docs/screenshots/desktop-settings.png) Settings with detected hardware | ![Desktop match over](docs/screenshots/desktop-match-over.png) Match-over overlay |
 | ![Phone table](docs/screenshots/phone-table.png) Phone table (390×884) | ![Phone lobby](docs/screenshots/phone-lobby.png) Phone lobby |
 | ![Phone profiles](docs/screenshots/phone-profiles.png) Phone profiles | ![Tablet table](docs/screenshots/tablet-table.png) Tablet table (1024×768) |
+| ![Local leaderboards](docs/screenshots/desktop-leaderboard.png) Local leaderboards (seeded local records) | ![Rules & how to play](docs/screenshots/desktop-rules.png) In-app rules reference with numbered board |
+| ![About Tavla 3D](docs/screenshots/desktop-about.png) About (sovereignty, data, credits, honest limits) | ![Your data](docs/screenshots/desktop-data-card.png) Your data: export, import, clear-all |
+| ![Phone leaderboards](docs/screenshots/phone-leaderboard.png) Phone leaderboards | |
 
 The Cycles beauty render used as the Lobby/Settings hero is
 [`app/public/3d/preview_table.webp`](app/public/3d/preview_table.webp)
@@ -37,6 +40,11 @@ The Cycles beauty render used as the Lobby/Settings hero is
 - Platform: a shared WebGL2 hardware probe (`app/src/platform/hardware.ts`)
   classifies GPU vs software rendering and drives scene quality; local profiles,
   named computer opponents and up to 8 saved tables live on this device.
+- Records & sovereignty: an undo-safe local results ledger powers **Local
+  Leaderboards** (players, computer opponents, recent results); Settings → **Your
+  data** exports/imports a portable JSON backup and can clear all local data;
+  **About** and a full in-app **Rules & how to play** reference document exactly
+  what the app does and does not claim.
 
 The current build is an offline local table: two players share one device, or
 you play white against a clearly-labelled casual local computer with a name you
@@ -66,8 +74,15 @@ Useful URLs during review:
 - `#/lobby` — start screen, Local tables list and the profile/opponent setup
 - `#/table` — the live table (opens the active/most recent saved table, or
   starts a fresh one when none exists)
+- `#/leaderboard` — Local Leaderboards: local players, computer opponents and
+  the latest completed games from the results ledger
 - `#/profiles` — manage local players and name computer opponents
-- `#/settings` — table settings, including the detected graphics hardware
+- `#/rules` — Rules & how to play with a numbered board diagram (also linked
+  from footer, About and empty leaderboard states)
+- `#/about` — what Tavla 3D is, the local-first/sovereign promise, data keys,
+  honest limits, credits/licenses and help links
+- `#/settings` — table settings, detected hardware and **Your data**
+  (export/import backup, clear all local data)
 - `?seed=20261219&match=7#/table` — deterministic match for testing/replays
   (the seed is a decimal `u64`; the opening for seed `20261219` is white 6–3)
 
@@ -150,6 +165,53 @@ GPU FPS remains unmeasured).
   (query `match=` accepts 1 too). Seed for game N is `splitmix64(base, N)`, so
   "Next game" stays deterministic.
 
+### Local Leaderboards, results ledger and data ownership (Phase 1)
+
+- **Results ledger** (`tavla3d.results.v1`): every completed **non-fixture**
+  game adds one record with captured names + identities (local profile / named
+  computer opponent / Guest), winner, points, cube value, win kind, match score
+  after the game, mode, target and a stable per-game key. The ledger is separate
+  from saved tables, so it survives terminating a table, reloads, opening other
+  tables and the 8-table cap.
+- **Undo-safe:** a game-over table ensures its result exists; undoing the
+  winning action removes that game's record; replaying the ending re-adds the
+  same canonical `tableId:gameKey` record (no duplicate, no double count). Next
+  game gives a new key, so the finished game's result stays. Test fixtures are
+  excluded, and a fixture can never create a result.
+- **Leaderboard math:** per current local profile — games, W–L, win %, gammons,
+  backgammons, points won, matches / matches won, current and best win streak.
+  Computer opponents are ranked from the bot's own perspective. Rows exist only
+  for current identities with at least one game; sorted by wins, then win rate,
+  then games, then name. Guest games count for the other participant but Guest
+  is not ranked; deleted players/opponents are not ranked; current names are
+  shown on leaderboard rows while Recent results keep the names captured when
+  each game was played. The latest 12 completions are shown; the backup contains
+  the full ledger. Leaderboards are local records of completed games on this
+  device — not an online ranking.
+- **Settings → Your data:** downloads a pretty-printed JSON backup
+  (`tavla3d-backup-YYYY-MM-DD.json` with `format`, `version`, `exportedAt`,
+  `app`, profiles/opponents, tables, results, settings) and imports one back.
+  Import validates the envelope + all four stores with the same sanitizers used
+  at boot, shows a confirmation with the file's app/counts, rejects invalid
+  files without changing anything, and replaces **all** local data + settings on
+  confirm, then reloads. Clear all wipes profiles/opponents, tables, results,
+  settings and the legacy save after a strong confirmation, then reloads to the
+  defaults. The backup is plain JSON — anyone with the file can read local names
+  and results, so keep it somewhere safe.
+- **About** (`#/about`) and **Rules & how to play** (`#/rules`) are footer /
+  contextual links (not top-nav items, so the five-item nav stays Lobby / Table /
+  Leaderboards / Profiles / Settings). About documents what is local, storage
+  keys, honest limits (real-GPU performance unverified; casual bot; 64-cube cap;
+  no Crawford), credits/licenses and the unresolved provenance for source
+  textures. Rules contains a numbered board diagram and the pinned rules the
+  engine is tested against. Both are in-app references; the authoritative spec
+  remains `docs/rules.md`.
+- **Phase 1 scope:** this phase does not add the animated tutorial, daily
+  challenges, achievements, bonuses/power-ups, stronger AI or an offline PWA.
+  Results recording begins with this build; a saved game-over table is counted
+  when it is opened (earlier games in a match that already ended cannot be
+  reconstructed from a single snapshot).
+
 To preview the production bundle:
 
 ```bash
@@ -184,6 +246,10 @@ in-progress games persist locally.
   notice and partly corrupt table lists keep their valid records.
 - Hardware-detected graphics quality: GPU path uses the GPU with full quality;
   software WebGL falls back to reduced effects; both are surfaced in the UI.
+- Local Leaderboards + undo-safe results ledger (players, computer opponents,
+  recent results); QA fixtures excluded; results survive termination/reload.
+- Sovereign data controls: JSON backup export, validated import/replace,
+  clear-all-with-confirmation; in-app About and Rules & how to play reference.
 - Optional casual local computer: deterministic heuristic play using
   `legal_plays`; it is not the planned neural AI. Two-player hotseat is the
   default.
@@ -252,42 +318,57 @@ npm test
 npm run build
 npm run webgl-smoke                  # existing offscreen WebGL baseline
 # With a dev server running on :5174 (npm run dev -- --host 127.0.0.1 --port 5174):
-npm run ui-audit                     # screenshots + console/overflow/hardware audit at 3 viewports
+npm run ui-audit                     # screenshots + console/overflow/hardware audit at 3 viewports (Lobby/Table/Settings/Profiles/Leaderboards/Rules/About)
 npm run ui-flow                      # core real-wasm gameplay E2E (undo/resume/cube/match/corrupt save/bot)
 npm run ui-followup                  # hardware display, profiles, named opponents, multi-table + terminate, migration, corrupt stores
+npm run ui-phase1                    # Phase 1: real game result + leaderboard, undo/redo ledger, terminate survival, export/import/clear, About/Rules
 ```
 
 In this sandbox, the default cache/temp under `/home/user` is read-only, so
 run browser/Blender commands with `TMPDIR=.work/tmp` (and
 `npm_config_cache=.work/npm-cache` for npm installs). `app/scripts/ui-audit.mjs`
-captures Lobby/Table/Settings/Profiles at 1440×1024, 1024×768 and 390×884 into
-`.work/shots/`, records console/page/request errors, checks for horizontal
-overflow and reads the hardware attributes/status. `app/scripts/ui-flow.mjs`
-drives the real game through the DOM "Moves" panel with reduced motion: opening
-roll/move/undo, save/resume via Local tables, cube offer/accept/undo/decline, a
-full 7-point match, keyboard bear-off, corrupt-legacy-save recovery and a
-casual-bot reply. `app/scripts/ui-followup.mjs` covers the follow-up features:
-hardware consistency, profile/opponent CRUD + validation, named human/computer
-names at the table and in history, hotseat Guest/other-profile selection,
-multi-table reload + open/restore + terminate cancel/confirm for non-active and
-active tables, legacy save migration, and corrupt tables/profiles stores.
+captures Lobby/Table/Settings/Profiles/Leaderboards/Rules/About at 1440×1024,
+1024×768 and 390×884 into `.work/shots/`, records console/page/request errors,
+checks for horizontal overflow and reads the hardware attributes/status plus the
+data-card presence. `app/scripts/ui-flow.mjs` drives the real game through the
+DOM "Moves" panel with reduced motion: opening roll/move/undo, save/resume via
+Local tables, cube offer/accept/undo/decline, a full 7-point match, keyboard
+bear-off, corrupt-legacy-save recovery and a casual-bot reply.
+`app/scripts/ui-followup.mjs` covers hardware consistency, profile/opponent CRUD
++ validation, named human/computer names at the table and in history, hotseat
+Guest/other-profile selection, multi-table reload + open/restore + terminate
+cancel/confirm, legacy save migration and corrupt stores.
+`app/scripts/ui-phase1.mjs` plays a real normal game to game over and verifies
+the recorded ledger + leaderboards, undo removal/redo idempotence, survival
+across table termination, the full backup flow (download, invalid file, cancel,
+replace/reload, clear-all/cancel), seeded computer-opponent rows, corrupt
+results handling, and About/Rules content + links.
 
-Final verification evidence from the completed follow-up build:
+Final verification evidence from the completed Phase 1 build:
 
 - `npx tsc --noEmit`: pass · `npm run lint` (whole app): pass · `npm test`:
-  **10 files, 214 tests pass** (59 hardware, 56 scene, 19 profiles, 21 tables,
-  24 controller, 30 UI helpers, 5 bridge/wasm-parity) · `npm run build`: pass
-  (one >500 kB JS chunk warning; 1.10 MB minified / 297 kB gzip) ·
-  `npm run webgl-smoke`: mean diff 0 / max 0.
+  **14 files, 277 tests pass** (59 hardware, 56 scene, 27 controller, 30 UI
+  helpers, 21 tables, 19 profiles, 16 results, 16 backup, 15 phase-1 identity,
+  13 result-sync, 3 bridge, 2 wasm-parity) ·
+  `npm run build`: pass (one >500 kB JS chunk warning; 1.16 MB minified / 312 kB
+  gzip) · `npm run webgl-smoke`: mean diff 0 / max 0.
 - `npm run ui-audit`: PASS at 1440×1024, 1024×768, 390×884 on both the dev
   server and the production `vite preview` build — Lobby/Table/Settings/
-  Profiles captured, no page/console/request errors, no horizontal overflow,
-  `boardReady=true`, hardware attributes present (`software/low/software` and
-  the SwiftShader renderer on this machine), Settings "Software fallback".
+  Profiles/Leaderboards/Rules/About captured (with the data card on Settings),
+  no page/console/request errors, no horizontal overflow, `boardReady=true`,
+  hardware attributes present (`software/low/software` and the SwiftShader
+  renderer on this machine), Settings "Software fallback".
 - `npm run ui-flow`: PASS on dev and production preview — normal flow,
   undo/resume via Local tables, cube accept/decline/undo, 7-point match (7–0) +
   New match, keyboard `B` bear-off, corrupt-legacy-save notice, casual bot
   reply.
+- `npm run ui-phase1`: PASS on dev and production preview — real normal game →
+  attributed result → leaderboard rows/recent results, undo removes the record,
+  redo re-adds the same canonical id (1 result, no duplicate), results survive
+  table termination, export download/invalid import/cancel/import/reload (counts,
+  settings, profiles, results, leaderboard), clear-all cancel/confirm resets
+  defaults, seeded computer-opponent rows + match-ended badge, corrupt-results
+  notice/empty leaderboard, About/Rules content and footer/nav links.
 - `npm run ui-followup`: PASS on dev and production preview — hardware display
   consistency, profiles/opponents CRUD + validation + delete/cancel +
   active/default fallback, named human/computer names in player cards and
@@ -303,9 +384,10 @@ Final verification evidence from the completed follow-up build:
   hardware`, DPR 2, 2048 shadow map, orbit inertia on and 30 checkers. Real
   physical-GPU verification/frame rate is **not** available in this
   GPU-less sandbox.
-- Rust (unchanged by this follow-up): `cargo fmt --check` pass,
+- Rust (unchanged by Phase 1; re-run): `cargo fmt --check` pass,
   `cargo clippy --all-targets -- -D warnings` pass, `cargo test --workspace`
-  pass (76 + 5 + 5 + 3 + 21 tests; pre-existing suites untouched).
+  pass (76 + 5 + 5 + 3 + 21 tests; pre-existing suites untouched; doctests need
+  a writable `TMPDIR` in this sandbox).
 - Corpus validator: 37 cases pass. Original asset manifest/budget: 2,286,776
   bytes of 3,145,728 pass (the 3D payload lives under `app/public/3d/`, not
   `assets/build/`).
@@ -332,12 +414,14 @@ layer and does not change `bg-core`, `bg-wasm`, or the rule corpus.
 
 ```
 crates/                 Rust engine, wasm facade, CLI (rules + parity)
-app/src/game/           wasm controller, profiles/opponents, multi-table store, bot, notation
-app/src/ui/             Lobby/Table/Profiles/Settings screens + HUD components
+app/src/game/           wasm controller, profiles/opponents, multi-table store, bot, notation,
+                        results ledger + stats, backup format, identity/result sync
+app/src/ui/             Lobby/Table/Profiles/Settings/Leaderboard/About/Rules
+                        screens, data card, footer, HUD components
 app/src/three/          Three.js table scene, manifest/layout/picking/selection
 app/src/platform/       PlatformBridge + shared WebGL2 hardware probe
 app/src/styles/         design tokens + responsive HUD CSS
-app/scripts/            ui-audit, ui-flow, ui-followup, webgl-smoke harnesses
+app/scripts/            ui-audit, ui-flow, ui-followup, ui-phase1, webgl-smoke harnesses
 app/public/3d/          runtime 3D models, bakes, textures, manifest, preview
 tools/blender/          reproducible Blender build + texture derivation
 assets/raw, assets/build user's original textures + normalized WebP assets
@@ -368,17 +452,53 @@ docs/                   rules, architecture, ADRs, 3D art direction/pipeline
   GPU driver). Hardware quality = DPR 2, 2048 shadows, animated pulse, orbit
   inertia; software = DPR 1.25/1.5, 1024 shadows, static pulse, no inertia, on-
   demand rendering.
-- **Profiles/opponents:** local labels only, no accounts, stats, ELO or network.
-  Defaults preserve the Stitch personas (Elena V. active, Marcus K. second
-  player, Computer opponent). Names are captured into a table at start; renames
-  apply to future tables/header, not to existing tables. Limits: 8 profiles,
-  8 opponents, 8 tables (implementation limits, surfaced in the UI).
+- **Profiles/opponents:** local identities only — no accounts, online stats, ELO
+  or network. Local leaderboard records are the only stats and live in
+  `tavla3d.results.v1`. Defaults preserve the Stitch personas (Elena V. active,
+  Marcus K. second player, Computer opponent). Names are captured into a table at
+  start; renames apply to future tables/header and to current leaderboard rows,
+  not to existing tables or the captured names in Recent results. Limits: 8
+  profiles, 8 opponents, 8 tables (implementation limits, surfaced in the UI).
 - **Tables/termination:** every started match is a table in `tavla3d.tables.v1`;
   Terminate from the Lobby list deletes that table's saved match/game progress
   after a confirmation and closes the live session if it was active. It does not
   add an in-table destructive action. `#/table` with no live session opens the
   active/most-recent saved table or starts fresh; `?seed=` starts a fresh
   deterministic table. The old `tavla3d.save.v1` is migrated once into a table.
+- **Results/leaderboard decisions:** the ledger is separate from the 8-table store
+  and survives termination/reload. One record per completed non-fixture game,
+  keyed by `tableId:gameKey`; `gameKey = seedBase-(seedCursor−1)` changes on Next
+  game/New match and is stable across undo/redo. Game-over ensures the record,
+  leaving game-over (undo) removes that game's record, replaying re-adds the same
+  id; existing `at` is preserved. Rows only for current identities with ≥1 game;
+  leaderboards use current names, bots are from the bot's perspective, Guest and
+  deleted identities are not ranked, matches/matches won come from match-over
+  records, and the latest 12 non-fixture results are shown. A pre-Phase-1
+  game-over table is counted when reopened/reconciled; earlier games in a
+  match that was already partly completed cannot be reconstructed from a single
+  snapshot. No online ranking/ELO is claimed.
+- **Data ownership decisions:** backup = pretty JSON (`tavla3d-backup`, version 1)
+  with profiles/opponents, tables, results and settings; export is a local file
+  download; import validates the envelope and all four stores with the boot
+  sanitizers, confirms with app/file/counts, replaces all local data + settings,
+  clears the legacy save and reloads at `#/settings`; invalid files change
+  nothing. Clear-all confirms strongly, removes profiles/tables/results/settings
+  and the legacy save, and reloads to defaults. The backup is unencrypted plain
+  JSON containing names/results — the UI and README say so. Import/clear reload
+  specifically so a live controller cannot autosave over restored/cleared data.
+- **Rules/About decisions:** Rules is an in-app summary faithful to
+  `docs/rules.md` (before-roll doubles, 64-cube labelled house variant, no
+  Crawford, gammon/backgammon definitions, opening roll, bar entry `25−d`); the
+  spec remains authoritative. About reports only verified facts: 0.1.0 version
+  from `package.json` via a Vite `define`, real-GPU performance unverified, casual
+  bot, source-texture provenance unresolved (no licence invented), MIT app code
+  with the LICENSE copyright holder still TODO, and no external URLs.
+  Leaderboards/Rules/About use a footer (About/Rules are not top-nav items); the
+  five-item top nav wraps on phones without horizontal overflow.
+- **Phase 1 scope boundary:** animated how-to-play tutorial, daily challenges,
+  achievements, bonuses/power-ups (separate variant, not classic), stronger AI
+  and offline PWA/Tauri packaging remain deferred. The in-app Rules reference and
+  About page are not a substitute for the planned tutorial.
 - **Kinds of evidence:** see the final task report for screenshots, console
   audit output, glTF validation and E2E scripts. Visual quality and hardware
   claims are based on artifacts inspected/measured during the build; real-GPU
