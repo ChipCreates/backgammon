@@ -1,18 +1,25 @@
-//! Corpus loader and phase-1 corpus tests.
+//! Corpus loader and corpus-driven tests (phases 1-2).
 //!
 //! Loads every case in `tests/corpus/*.json` into loader-local structs
 //! (parsed via `serde_json::Value`; `serde_json` is a DEV-dependency only —
 //! ADR 0011 "zero runtime dependencies"), converts the `position` block to
 //! [`bg_core::Position`] at the boundary, and runs [`Position::validate`].
 //!
-//! Expectation blocks phase 1 does not need (`expect`, `dice`,
-//! `description`) are IGNORED by the loader, not reinterpreted. Move-legality
-//! assertions land in a later phase against the same loader.
+//! Phase 2 additionally verifies every `expect` block of kind `assertions`:
+//! `move` / `bear_off` legality against [`bg_core::legal_moves`], and `hit`
+//! against the destination's opposing-checker count. Assertions that are
+//! derived from a multi-move SEQUENCE (mover holds neither source point in
+//! the case position) are skipped and counted — they become verifiable once
+//! play generation lands (phase 3).
+//!
+//! Expectation blocks phase 2 does not need (`require`, `no_moves`, `cube`,
+//! `score`, `opening`, `dice`, `description`) are IGNORED by the loader,
+//! not reinterpreted.
 
 use std::fs;
 use std::path::PathBuf;
 
-use bg_core::{Cube, Player, Position};
+use bg_core::{legal_moves, Cube, Location, Move, Player, Position};
 
 /// Loader-local mirror of a corpus `position` block. Deliberately NOT a
 /// bg-core type: conversion to [`Position`] happens only at the boundary.
@@ -27,14 +34,52 @@ struct RawPosition {
     to_move: String,
 }
 
-/// Loader-local mirror of a corpus case. Only the fields phase 1 needs are
-/// kept; `description`, `dice`, and `expect` are ignored.
+/// Loader-local mirror of a corpus location in an assertion: an integer
+/// point 1..=24 or the string "bar". ("off" never appears as a location in
+/// the corpus: bear-offs carry their own assertion shape.)
+#[derive(Debug)]
+enum RawLoc {
+    Point(u8),
+    Bar,
+}
+
+/// Loader-local mirror of one entry in an `expect` block of kind
+/// `assertions`. `require` entries are phase-3 (play generation) concerns.
+#[derive(Debug)]
+enum RawAssertion {
+    Move {
+        from: RawLoc,
+        to: RawLoc,
+        die: u8,
+        legal: bool,
+    },
+    Hit {
+        from: RawLoc,
+        to: RawLoc,
+        die: u8,
+        hits: bool,
+    },
+    BearOff {
+        from: RawLoc,
+        die: u8,
+        legal: bool,
+    },
+    Require {
+        kind: String,
+    },
+}
+
+/// Loader-local mirror of a corpus case. `description` and `dice` stay
+/// ignored; `expect` is consumed only for `assertions` cases in phase 2.
 struct RawCase {
     id: String,
-    /// Parsed but unused in phase 1; later phases filter by rule section.
+    /// Parsed but unused in phase 1-2; later phases filter by rule section.
     #[allow(dead_code)]
     rule: String,
     position: RawPosition,
+    /// `Some` only when `expect.kind == "assertions"`; every other kind is
+    /// ignored (a later phase consumes `require`, cube, score, ...).
+    expect: Option<Vec<RawAssertion>>,
 }
 
 fn corpus_dir() -> PathBuf {
@@ -133,6 +178,100 @@ impl RawPosition {
     }
 }
 
+fn parse_loc(v: &serde_json::Value, what: &str) -> Result<RawLoc, String> {
+    match v {
+        serde_json::Value::Number(n) => {
+            let p = u8::try_from(n.as_i64().unwrap_or(i64::MIN))
+                .map_err(|_| format!("{what} is not a point in 1..=24"))?;
+            if (1..=24).contains(&p) {
+                Ok(RawLoc::Point(p))
+            } else {
+                Err(format!("{what} point {p} out of 1..=24"))
+            }
+        }
+        serde_json::Value::String(s) if s == "bar" => Ok(RawLoc::Bar),
+        other => Err(format!("{what} is not a point or 'bar': {other}")),
+    }
+}
+
+fn parse_die(v: &serde_json::Value, what: &str) -> Result<u8, String> {
+    let d = u8::try_from(v.as_i64().unwrap_or(i64::MIN))
+        .map_err(|_| format!("{what} die is not an integer in 1..=6"))?;
+    if (1..=6).contains(&d) {
+        Ok(d)
+    } else {
+        Err(format!("{what} die {d} out of 1..=6"))
+    }
+}
+
+fn parse_assertion(a: &serde_json::Value) -> Result<RawAssertion, String> {
+    if let Some(k) = a.get("require").and_then(|x| x.as_str()) {
+        return Ok(RawAssertion::Require {
+            kind: k.to_string(),
+        });
+    }
+    if let Some(m) = a.get("move") {
+        let legal = a
+            .get("legal")
+            .and_then(|x| x.as_bool())
+            .ok_or_else(|| "'move' assertion missing bool 'legal'".to_string())?;
+        return Ok(RawAssertion::Move {
+            from: parse_loc(m.get("from").ok_or("'move.from' missing")?, "move.from")?,
+            to: parse_loc(m.get("to").ok_or("'move.to' missing")?, "move.to")?,
+            die: parse_die(m.get("die").ok_or("'move.die' missing")?, "move")?,
+            legal,
+        });
+    }
+    if let Some(h) = a.get("hit") {
+        let hits = a
+            .get("hits")
+            .and_then(|x| x.as_bool())
+            .ok_or_else(|| "'hit' assertion missing bool 'hits'".to_string())?;
+        return Ok(RawAssertion::Hit {
+            from: parse_loc(h.get("from").ok_or("'hit.from' missing")?, "hit.from")?,
+            to: parse_loc(h.get("to").ok_or("'hit.to' missing")?, "hit.to")?,
+            die: parse_die(h.get("die").ok_or("'hit.die' missing")?, "hit")?,
+            hits,
+        });
+    }
+    if let Some(b) = a.get("bear_off") {
+        let legal = a
+            .get("legal")
+            .and_then(|x| x.as_bool())
+            .ok_or_else(|| "'bear_off' assertion missing bool 'legal'".to_string())?;
+        return Ok(RawAssertion::BearOff {
+            from: parse_loc(
+                b.get("from").ok_or("'bear_off.from' missing")?,
+                "bear_off.from",
+            )?,
+            die: parse_die(b.get("die").ok_or("'bear_off.die' missing")?, "bear_off")?,
+            legal,
+        });
+    }
+    Err("assertion has none of 'require', 'move', 'hit', 'bear_off'".to_string())
+}
+
+/// `Some` only for `expect.kind == "assertions"`; every other expectation
+/// kind is ignored by this phase (not reinterpreted).
+fn parse_expect(v: &serde_json::Value) -> Result<Option<Vec<RawAssertion>>, String> {
+    let Some(expect) = v.get("expect") else {
+        return Ok(None);
+    };
+    let kind = expect.get("kind").and_then(|x| x.as_str()).unwrap_or("");
+    if kind != "assertions" {
+        return Ok(None);
+    }
+    let assertions = expect
+        .get("assertions")
+        .and_then(|x| x.as_array())
+        .ok_or_else(|| "'expect.assertions' missing or not an array".to_string())?;
+    let mut out = Vec::new();
+    for a in assertions {
+        out.push(parse_assertion(a)?);
+    }
+    Ok(Some(out))
+}
+
 fn parse_case(v: &serde_json::Value) -> Result<RawCase, String> {
     let position = v
         .get("position")
@@ -141,27 +280,41 @@ fn parse_case(v: &serde_json::Value) -> Result<RawCase, String> {
         id: as_str(v, "id")?,
         rule: as_str(v, "rule")?,
         position: parse_position(position)?,
+        expect: parse_expect(v)?,
     })
 }
 
-/// Load and validate every corpus case. Panics (with the case id) on the
-/// first case that fails to parse, convert, or validate.
-fn load_and_validate_all() -> usize {
+/// Every corpus case file, sorted. Shared by all corpus tests.
+fn corpus_files() -> Vec<PathBuf> {
     let mut files: Vec<PathBuf> = fs::read_dir(corpus_dir())
         .expect("read corpus dir")
         .filter_map(|e| e.ok().map(|e| e.path()))
         .filter(|p| p.extension().and_then(|e| e.to_str()) == Some("json"))
         .collect();
     files.sort();
+    files
+}
+
+/// Read, parse, and convert one corpus case. Panics with the file name on
+/// any failure.
+fn load_case(path: &std::path::Path) -> RawCase {
+    let name = path.file_name().unwrap().to_string_lossy().to_string();
+    let text = fs::read_to_string(path).unwrap_or_else(|e| panic!("{name}: read failed: {e}"));
+    let value: serde_json::Value =
+        serde_json::from_str(&text).unwrap_or_else(|e| panic!("{name}: invalid JSON: {e}"));
+    let case = parse_case(&value).unwrap_or_else(|e| panic!("{name}: parse failed: {e}"));
+    case
+}
+
+/// Load and validate every corpus case. Panics (with the case id) on the
+/// first case that fails to parse, convert, or validate.
+fn load_and_validate_all() -> usize {
+    let files = corpus_files();
     assert!(!files.is_empty(), "corpus directory has no cases");
 
     let mut loaded = 0;
     for path in &files {
-        let name = path.file_name().unwrap().to_string_lossy().to_string();
-        let text = fs::read_to_string(path).unwrap_or_else(|e| panic!("{name}: read failed: {e}"));
-        let value: serde_json::Value =
-            serde_json::from_str(&text).unwrap_or_else(|e| panic!("{name}: invalid JSON: {e}"));
-        let case = parse_case(&value).unwrap_or_else(|e| panic!("{name}: parse failed: {e}"));
+        let case = load_case(path);
         let pos = case
             .position
             .to_position()
@@ -192,4 +345,155 @@ fn initial_position_case_matches_initial() {
 fn all_corpus_cases_load_and_validate() {
     let loaded = load_and_validate_all();
     println!("loaded and validated {loaded} corpus cases");
+}
+
+/// Loader-local conversion: corpus location -> bg-core [`Location`].
+fn to_loc(loc: &RawLoc) -> Location {
+    match loc {
+        RawLoc::Point(p) => Location::Point(*p),
+        RawLoc::Bar => Location::Bar,
+    }
+}
+
+/// §3.1 source ownership for the case's mover: does the mover hold `loc`?
+fn mover_holds(pos: &Position, loc: &RawLoc) -> bool {
+    match loc {
+        RawLoc::Point(p) => {
+            let v = pos.points[*p as usize - 1];
+            match pos.to_move {
+                Player::White => v > 0,
+                Player::Black => v < 0,
+            }
+        }
+        RawLoc::Bar => pos.bar[pos.to_move.index()] > 0,
+    }
+}
+
+/// Does the move land on a blot (exactly one OPPOSING checker)? White moves
+/// onto negative counts, black onto positive. Only `Point` destinations can
+/// be hit; the corpus never asserts a hit onto the bar or off.
+fn move_hits(pos: &Position, to: &RawLoc) -> bool {
+    match to {
+        RawLoc::Point(p) => {
+            let v = i32::from(pos.points[*p as usize - 1]);
+            match pos.to_move {
+                Player::White => v == -1,
+                Player::Black => v == 1,
+            }
+        }
+        RawLoc::Bar => false,
+    }
+}
+
+#[test]
+fn single_move_legality_matches_corpus_assertions() {
+    let mut checked_moves = 0;
+    let mut checked_bear_offs = 0;
+    let mut checked_hits = 0;
+    let mut skipped_sequence = 0;
+    let mut ignored_requires = 0;
+
+    for path in corpus_files() {
+        let case = load_case(&path);
+        let Some(assertions) = case.expect else {
+            continue;
+        };
+        let pos = case
+            .position
+            .to_position()
+            .unwrap_or_else(|e| panic!("{}: convert failed: {e}", case.id));
+        for a in &assertions {
+            match a {
+                RawAssertion::Require { kind } => {
+                    // Phase 3 (play generation + maximality) consumes these.
+                    ignored_requires += 1;
+                    let _ = kind;
+                }
+                RawAssertion::Move {
+                    from,
+                    to,
+                    die,
+                    legal,
+                } => {
+                    // Sequence-derived: legal only within a multi-move play,
+                    // because the mover does not hold the source in the case
+                    // position. Skipped until phase 3; counted below.
+                    if *legal && !mover_holds(&pos, from) {
+                        skipped_sequence += 1;
+                        continue;
+                    }
+                    let move_ = Move {
+                        from: to_loc(from),
+                        to: to_loc(to),
+                        die: *die,
+                    };
+                    let found = legal_moves(&pos, *die).contains(&move_);
+                    assert_eq!(
+                        found, *legal,
+                        "{}: move {:?} -> {:?} die {} — legal_moves says {found}, corpus says {legal}",
+                        case.id, from, to, die
+                    );
+                    checked_moves += 1;
+                }
+                RawAssertion::BearOff { from, die, legal } => {
+                    if *legal && !mover_holds(&pos, from) {
+                        skipped_sequence += 1;
+                        continue;
+                    }
+                    let move_ = Move {
+                        from: to_loc(from),
+                        to: Location::Off,
+                        die: *die,
+                    };
+                    let found = legal_moves(&pos, *die).contains(&move_);
+                    assert_eq!(
+                        found, *legal,
+                        "{}: bear_off {:?} die {} — legal_moves says {found}, corpus says {legal}",
+                        case.id, from, die
+                    );
+                    checked_bear_offs += 1;
+                }
+                RawAssertion::Hit {
+                    from,
+                    to,
+                    die,
+                    hits,
+                } => {
+                    // Hit is a property of the destination in the case
+                    // position; every corpus hit assertion has the mover
+                    // holding the source, so no sequence skip applies.
+                    assert!(
+                        mover_holds(&pos, from),
+                        "{}: hit assertion from {:?} but the mover does not hold it",
+                        case.id,
+                        from
+                    );
+                    assert_eq!(
+                        move_hits(&pos, to),
+                        *hits,
+                        "{}: hit {:?} -> {:?} die {} — destination analysis disagrees",
+                        case.id,
+                        from,
+                        to,
+                        die
+                    );
+                    checked_hits += 1;
+                }
+            }
+        }
+    }
+
+    println!(
+        "assertion checks: {checked_moves} moves, {checked_bear_offs} bear-offs, \
+         {checked_hits} hits; {ignored_requires} require entries ignored (phase 3); \
+         {skipped_sequence} sequence-derived assertions skipped (phase 3)"
+    );
+    // Pinned at 4 as of the phase-2 corpus: two in `unblock-other-die`
+    // (22->19 die 3, 21->19 die 2) and two in `doubles-play-both` (10->7,
+    // 7->4 die 3). If this count changes, a new sequence-derived assertion
+    // landed — review it, do not just update the number.
+    assert_eq!(
+        skipped_sequence, 4,
+        "sequence-derived assertion count changed"
+    );
 }
