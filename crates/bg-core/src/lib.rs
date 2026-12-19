@@ -9,15 +9,18 @@
 //! - Implementation lands spec-first, one layer at a time: the spec
 //!   (`docs/rules.md`) and test corpus (`tests/corpus/`) are the contract,
 //!   frozen before rule code lands.
-//! - Phase 1 (this layer): types only — [`Player`], [`Position`], [`Cube`],
-//!   and the [`rng`] module. Move legality, play generation, dice, the game
-//!   state machine, and scoring land in later phases against the corpus.
+//! - Phase 1: types only — [`Player`], [`Position`], [`Cube`], [`rng`].
+//!   Phase 2 (this layer): [`moves`] — single-move legality (§3, §4, §6).
+//!   Play generation, dice, the game state machine, and scoring land in
+//!   later phases against the corpus.
 //! - Gameplay randomness uses [`rng`], never `rand`'s default algorithms.
 #![forbid(unsafe_code)]
 
+pub mod moves;
 pub mod player;
 pub mod position;
 pub mod rng;
 
+pub use moves::{legal_moves, Location, Move};
 pub use player::Player;
 pub use position::{Cube, Position, PositionError};
