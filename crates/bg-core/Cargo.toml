@@ -8,6 +8,12 @@ license.workspace = true
 [lints]
 workspace = true
 
-# Intentionally empty: bg-core is pure Rust with zero third-party dependencies.
-# This is enforced in CI via `cargo tree -p bg-core`.
+# Intentionally empty: bg-core is pure Rust with zero third-party RUNTIME
+# dependencies (ADR 0011). Enforced in CI via `cargo tree -p bg-core`
+# (fails only on wasm-bindgen/three.js).
 [dependencies]
+
+# Dev-only: the corpus test harness parses tests/corpus/*.json.
+# Never linked into the release or wasm build (ADR 0011).
+[dev-dependencies]
+serde_json = { workspace = true }

@@ -157,6 +157,9 @@ dependencies = [
 [[package]]
 name = "bg-core"
 version = "0.1.0"
+dependencies = [
+ "serde_json",
+]
 
 [[package]]
 name = "bg-tauri"
