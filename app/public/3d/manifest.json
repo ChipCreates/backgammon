@@ -1,0 +1,624 @@
+{
+    "version": 1,
+    "asset": "tavla-3d-board",
+    "generatedBy": "tools/blender/build_board.py",
+    "generatedAt": "2026-12-19T19:53:43Z",
+    "units": "glTF world units (board is 14.0 wide); 1 unit ~ 1 dm, board sits on y=0",
+    "coordinateSystem": "glTF/Three.js right-handed, +Y up. Long axis X. Bottom row (points 1-12) at +Z (toward camera), top row (points 13-24) at -Z (far).",
+    "files": {
+        "board": "board.glb",
+        "pieces": "pieces.glb",
+        "ao": "board_ao.webp",
+        "lightmap": "board_light.hdr",
+        "preview": "preview_table.webp",
+        "texturesDir": "textures/",
+        "sizes": {
+            "board.glb": 349820,
+            "board_ao.webp": 579150,
+            "board_light.hdr": 4194396,
+            "manifest.json": 17812,
+            "pieces.glb": 323280,
+            "preview_table.webp": 194192
+        }
+    },
+    "board": {
+        "width": 14.0,
+        "depth": 9.6,
+        "frameTopY": 0.72,
+        "frameRailThickness": 0.65,
+        "feltY": 0.3,
+        "barTopY": 0.58,
+        "barWidth": 0.86,
+        "baseY": 0.0,
+        "fieldEdgeX": 6.35,
+        "fieldEdgeZ": 4.15,
+        "fieldWidth": 12.7,
+        "fieldDepth": 8.3,
+        "frameInnerWidth": 12.7,
+        "frameInnerDepth": 8.3
+    },
+    "points": {
+        "columnsX": [
+            -5.85667,
+            -4.87,
+            -3.88333,
+            -2.89667,
+            -1.91,
+            -0.92333,
+            0.92333,
+            1.91,
+            2.89667,
+            3.88333,
+            4.87,
+            5.85667
+        ],
+        "baseZ": 4.15,
+        "tipZ": 0.26,
+        "baseWidth": 0.86,
+        "tipWidth": 0.05,
+        "topY": 0.318,
+        "thickness": 0.018,
+        "count": 24,
+        "rows": {
+            "top": [
+                13,
+                14,
+                15,
+                16,
+                17,
+                18,
+                19,
+                20,
+                21,
+                22,
+                23,
+                24
+            ],
+            "bottom": [
+                12,
+                11,
+                10,
+                9,
+                8,
+                7,
+                6,
+                5,
+                4,
+                3,
+                2,
+                1
+            ]
+        },
+        "honey": [
+            1,
+            3,
+            5,
+            7,
+            9,
+            11,
+            13,
+            15,
+            17,
+            19,
+            21,
+            23
+        ],
+        "walnut": [
+            2,
+            4,
+            6,
+            8,
+            10,
+            12,
+            14,
+            16,
+            18,
+            20,
+            22,
+            24
+        ],
+        "meshes": {
+            "light": "Points_Light",
+            "dark": "Points_Dark"
+        },
+        "note": "top row = far (-Z), bottom row = near (+Z). Visual columns 0..11 left->right; top: col=point-13, bottom: col=12-point. Points are raised inlaid plates: rest checkers on stack.baseY."
+    },
+    "stack": {
+        "checkerRadius": 0.36,
+        "checkerHeight": 0.15,
+        "gap": 0.035,
+        "spacing": 0.755,
+        "firstEdgeInset": 0.08,
+        "firstCenterZAbs": 3.71,
+        "baseY": 0.318,
+        "barBaseY": 0.58,
+        "barBaseX": 0.0,
+        "maxOnPoint": 5,
+        "bar": {
+            "xMin": -0.43,
+            "xMax": 0.43,
+            "topWidth": 0.7,
+            "zMin": -4.15,
+            "zMax": 4.15,
+            "topY": 0.58,
+            "note": "bar checkers at x=0; white stacks from -Z, black from +Z; single file spacing = stack.spacing; 5 per layer fits z +-3.71..+-0.69"
+        }
+    },
+    "bar": {
+        "width": 0.86,
+        "topWidth": 0.7,
+        "topY": 0.58,
+        "halfWidth": 0.43,
+        "xMin": -0.43,
+        "xMax": 0.43,
+        "zMin": -4.15,
+        "zMax": 4.15,
+        "hingeZ": [
+            -2.85,
+            2.85
+        ],
+        "hingeNote": "brass hinges inlaid on the bar top (Blender y -> glTF z = -y)"
+    },
+    "die": {
+        "size": 0.46,
+        "halfSize": 0.23,
+        "faceNormals": {
+            "1": [
+                0,
+                1,
+                0
+            ],
+            "6": [
+                0,
+                -1,
+                0
+            ],
+            "2": [
+                0,
+                0,
+                1
+            ],
+            "5": [
+                0,
+                0,
+                -1
+            ],
+            "3": [
+                1,
+                0,
+                0
+            ],
+            "4": [
+                -1,
+                0,
+                0
+            ]
+        },
+        "oppositePairs": [
+            [
+                "1",
+                "6"
+            ],
+            [
+                "2",
+                "5"
+            ],
+            [
+                "3",
+                "4"
+            ]
+        ],
+        "pipsConvention": "outward normal of each pip face in GLB local space (object centred at origin, axis aligned)",
+        "restY": 0.53,
+        "note": "glTF +Y is pip face 1; +Z (toward camera) is 2; +X is 3. Rotate so faceNormals[value] -> +Y to show value on top."
+    },
+    "cube": {
+        "size": 0.56,
+        "halfSize": 0.28,
+        "faceNormals": {
+            "64": [
+                0,
+                1,
+                0
+            ],
+            "2": [
+                0,
+                -1,
+                0
+            ],
+            "4": [
+                0,
+                0,
+                1
+            ],
+            "32": [
+                0,
+                0,
+                -1
+            ],
+            "8": [
+                1,
+                0,
+                0
+            ],
+            "16": [
+                -1,
+                0,
+                0
+            ]
+        },
+        "oppositePairs": [
+            [
+                "2",
+                "64"
+            ],
+            [
+                "4",
+                "32"
+            ],
+            [
+                "8",
+                "16"
+            ]
+        ],
+        "defaultValue": 64,
+        "valueOneShows": "64",
+        "valueMap": {
+            "1": "64",
+            "2": "2",
+            "4": "4",
+            "8": "8",
+            "16": "16",
+            "32": "32",
+            "64": "64"
+        },
+        "atlas": {
+            "albedo": "textures/cube_faces_albedo.webp",
+            "orm": "textures/cube_faces_orm.webp",
+            "columns": 3,
+            "rows": 2,
+            "tiles": {
+                "64": [
+                    0,
+                    0
+                ],
+                "2": [
+                    1,
+                    0
+                ],
+                "4": [
+                    2,
+                    0
+                ],
+                "32": [
+                    0,
+                    1
+                ],
+                "8": [
+                    1,
+                    1
+                ],
+                "16": [
+                    2,
+                    1
+                ]
+            },
+            "note": "UV0 on the six CubeFace discs maps each face to its tile; tiles indexed (col,row) from top-left."
+        },
+        "note": "value 1 shows the 64 face on top; 64 is at +Y so the default unrotated cube shows 64."
+    },
+    "objects": {
+        "board": [
+            "Frame",
+            "Trim",
+            "Field",
+            "Points_Light",
+            "Points_Dark",
+            "Bar",
+            "Brass",
+            "Plaque"
+        ],
+        "pieces": [
+            "Checker_Light",
+            "Checker_Dark",
+            "Die",
+            "DoublingCube"
+        ],
+        "notes": "all objects are top-level, no parents, identity transforms. Board meshes carry TEXCOORD_0 (UVMap) + TEXCOORD_1 (UV_Lightmap). Checker_Light/Checker_Dark pivot at bottom centre y=0; Die and DoublingCube are centred at origin."
+    },
+    "materials": {
+        "FrameWalnut": {
+            "albedo": "textures/walnut_albedo.webp",
+            "normal": "textures/walnut_normal.webp",
+            "roughness": "textures/walnut_roughness.webp",
+            "roughnessFactor": 1.0,
+            "metalness": 0.0,
+            "normalScale": [
+                0.55,
+                0.55
+            ],
+            "clearcoat": 0.42,
+            "clearcoatRoughness": 0.2,
+            "envMapIntensity": 0.9,
+            "note": "user walnut albedo; satin clearcoat; grain stretched along each rail with a 45-degree miter"
+        },
+        "BarWalnut": {
+            "albedo": "textures/walnut_albedo.webp",
+            "normal": "textures/walnut_normal.webp",
+            "roughness": "textures/walnut_roughness.webp",
+            "roughnessFactor": 1.0,
+            "metalness": 0.0,
+            "normalScale": [
+                0.55,
+                0.55
+            ],
+            "clearcoat": 0.42,
+            "clearcoatRoughness": 0.2,
+            "envMapIntensity": 0.9,
+            "note": "same walnut texture as FrameWalnut; grain runs along the bar (Z)"
+        },
+        "EmeraldFelt": {
+            "albedo": "textures/felt_albedo.webp",
+            "normal": "textures/felt_normal.webp",
+            "roughness": "textures/felt_roughness.webp",
+            "roughnessFactor": 1.0,
+            "metalness": 0.0,
+            "normalScale": [
+                1.0,
+                1.0
+            ],
+            "sheen": 0.35,
+            "sheenRoughness": 0.45,
+            "sheenColor": "#a9d6b8",
+            "envMapIntensity": 0.55,
+            "note": "user emerald baize; matte with fine fibre normal and soft sheen"
+        },
+        "OakPoint": {
+            "albedo": "textures/oak_albedo.webp",
+            "normal": "textures/oak_normal.webp",
+            "roughness": "textures/oak_roughness.webp",
+            "roughnessFactor": 1.0,
+            "metalness": 0.0,
+            "normalScale": [
+                0.85,
+                0.85
+            ],
+            "clearcoat": 0.18,
+            "clearcoatRoughness": 0.18,
+            "envMapIntensity": 0.8,
+            "note": "user honey-oak veneer; grain runs point-to-point"
+        },
+        "DarkPoint": {
+            "albedo": "textures/walnut_dark_albedo.webp",
+            "normal": "textures/walnut_dark_normal.webp",
+            "roughness": "textures/walnut_dark_roughness.webp",
+            "roughnessFactor": 1.0,
+            "metalness": 0.0,
+            "normalScale": [
+                0.85,
+                0.85
+            ],
+            "clearcoat": 0.18,
+            "clearcoatRoughness": 0.18,
+            "envMapIntensity": 0.8,
+            "note": "user roasted-walnut veneer; grain runs point-to-point"
+        },
+        "CheckerLight": {
+            "albedo": "textures/checker_light_albedo.webp",
+            "normal": "textures/checker_light_normal.webp",
+            "roughness": "textures/checker_light_roughness.webp",
+            "roughnessFactor": 1.0,
+            "metalness": 0.0,
+            "normalScale": [
+                0.35,
+                0.35
+            ],
+            "clearcoat": 0.55,
+            "clearcoatRoughness": 0.12,
+            "envMapIntensity": 1.0,
+            "color": "#fff7ed",
+            "note": "user ivory checker texture (warm-graded by material.color), satin-gloss resin with turned grooves (geometry)"
+        },
+        "CheckerDark": {
+            "albedo": "textures/checker_dark_albedo.webp",
+            "normal": "textures/checker_dark_normal.webp",
+            "roughness": "textures/checker_dark_roughness.webp",
+            "roughnessFactor": 1.0,
+            "metalness": 0.0,
+            "normalScale": [
+                0.55,
+                0.55
+            ],
+            "clearcoat": 0.55,
+            "clearcoatRoughness": 0.12,
+            "envMapIntensity": 1.0,
+            "note": "user ebony checker texture, satin-gloss resin with turned grooves (geometry)"
+        },
+        "DieIvory": {
+            "albedo": "textures/die_ivory_albedo.webp",
+            "normal": "textures/die_ivory_normal.webp",
+            "roughness": "textures/die_ivory_roughness.webp",
+            "roughnessFactor": 1.0,
+            "metalness": 0.0,
+            "normalScale": [
+                0.45,
+                0.45
+            ],
+            "clearcoat": 0.4,
+            "clearcoatRoughness": 0.1,
+            "envMapIntensity": 1.0,
+            "color": "#fffaf3",
+            "note": "smooth warm ivory albedo derived from the user's checker_light texture (brightened/desaturated); recessed pips are geometry with PipDark"
+        },
+        "PipDark": {
+            "albedo": null,
+            "normal": null,
+            "roughness": null,
+            "roughnessFactor": 0.36,
+            "metalness": 0.0,
+            "color": "#0a0806",
+            "envMapIntensity": 0.6,
+            "note": "plain near-black lacquer pips; geometry is a recessed cup"
+        },
+        "CubeBrass": {
+            "albedo": "textures/brass_albedo.webp",
+            "normal": "textures/brass_normal.webp",
+            "roughness": "textures/brass_roughness.webp",
+            "roughnessFactor": 1.0,
+            "metalness": 1.0,
+            "normalScale": [
+                0.55,
+                0.55
+            ],
+            "clearcoat": 0.0,
+            "clearcoatRoughness": 0.0,
+            "envMapIntensity": 1.15,
+            "note": "procedural brushed brass (albedo/roughness/normal generated in tavla_textures.py)"
+        },
+        "CubeFace": {
+            "albedo": "textures/cube_faces_albedo.webp",
+            "normal": null,
+            "roughness": null,
+            "orm": "textures/cube_faces_orm.webp",
+            "metalness": 0.55,
+            "roughnessFactor": 0.3,
+            "normalScale": [
+                1.0,
+                1.0
+            ],
+            "envMapIntensity": 1.1,
+            "note": "generated numeral atlas (2,4,8,16,32,64; 3x2 tiles). Optional ORM map: R=AO(1), G=roughness, B=metalness; if you bind it, set metalness=1 and roughness=1 and use the same texture as metalnessMap (B) + roughnessMap (G). Scalars above are the fallback if ORM is ignored."
+        },
+        "Brass": {
+            "albedo": "textures/brass_albedo.webp",
+            "normal": "textures/brass_normal.webp",
+            "roughness": "textures/brass_roughness.webp",
+            "roughnessFactor": 1.0,
+            "metalness": 1.0,
+            "normalScale": [
+                0.6,
+                0.6
+            ],
+            "clearcoat": 0.0,
+            "clearcoatRoughness": 0.0,
+            "envMapIntensity": 1.15,
+            "note": "procedural brushed brass: corner brackets, bar hinges, plaque, text is DarkTrim"
+        },
+        "DarkTrim": {
+            "albedo": null,
+            "normal": null,
+            "roughness": null,
+            "roughnessFactor": 0.52,
+            "metalness": 0.0,
+            "color": "#14100c",
+            "envMapIntensity": 0.5,
+            "note": "near-black ebonized reveal around the field + engraved plaque lettering"
+        },
+        "TableLinen": {
+            "albedo": "textures/linen_albedo.webp",
+            "normal": null,
+            "roughness": null,
+            "roughnessFactor": 0.93,
+            "metalness": 0.0,
+            "color": "#ffffff",
+            "envMapIntensity": 0.4,
+            "note": "user env_backdrop_2k linen, runtime table plane (Three.js)"
+        }
+    },
+    "textures": {
+        "dir": "textures/",
+        "files": {
+            "brass_albedo.webp": 44734,
+            "brass_normal.webp": 281092,
+            "brass_roughness.webp": 47264,
+            "checker_dark_albedo.webp": 66280,
+            "checker_dark_normal.webp": 622554,
+            "checker_dark_roughness.webp": 116710,
+            "checker_light_albedo.webp": 119392,
+            "checker_light_normal.webp": 577134,
+            "checker_light_roughness.webp": 142508,
+            "cube_faces_albedo.webp": 108028,
+            "cube_faces_orm.webp": 85128,
+            "die_ivory_albedo.webp": 149610,
+            "die_ivory_normal.webp": 426530,
+            "die_ivory_roughness.webp": 78712,
+            "felt_albedo.webp": 156276,
+            "felt_normal.webp": 725336,
+            "felt_roughness.webp": 177634,
+            "linen_albedo.webp": 1407806,
+            "oak_albedo.webp": 201346,
+            "oak_normal.webp": 661446,
+            "oak_roughness.webp": 230942,
+            "walnut_albedo.webp": 197104,
+            "walnut_dark_albedo.webp": 138572,
+            "walnut_dark_normal.webp": 654230,
+            "walnut_dark_roughness.webp": 194588,
+            "walnut_normal.webp": 586334,
+            "walnut_roughness.webp": 223746
+        },
+        "totalBytes": 8421036,
+        "note": "albedo maps are the user's approved assets/build WebP files (byte copies, renamed); normals/roughness are derived procedurally from their luminance; brass, cube numeral atlas and pips are procedural. GLBs are texture-free: apply manifest.materials by slot name."
+    },
+    "bakes": {
+        "ao": {
+            "file": "board_ao.webp",
+            "uvChannel": 1,
+            "uvAttribute": "uv1",
+            "resolution": 2048,
+            "colorSpace": "linear (Three.js NoColorSpace)",
+            "flipY": false,
+            "marginPx": 12,
+            "samples": 96,
+            "method": "Cycles AO bake, UV_Lightmap atlas, ground bounce plane included",
+            "applyTo": "board meshes only",
+            "recommendedAoMapIntensity": 0.85
+        },
+        "light": {
+            "file": "board_light.hdr",
+            "uvChannel": 1,
+            "uvAttribute": "uv1",
+            "resolution": 1024,
+            "colorSpace": "linear (Three.js LinearSRGBColorSpace / RGBAFormat half float)",
+            "flipY": false,
+            "method": "Cycles diffuse bake (direct+indirect, colour off), studio rig, UV_Lightmap",
+            "applyTo": "board meshes only",
+            "recommendedLightMapIntensity": 0.25,
+            "note": "optional: real-time key light is expected to do most of the work; tune intensity or skip if it fights the live lighting"
+        }
+    },
+    "provenance": {
+        "albedo": "User-supplied approved assets/build/*.webp (see assets/MANIFEST.tsv): tex_background_1k (walnut frame/bar), tex_playing_surface_1k (felt), tex_point_light_1k (honey points), tex_point_dark_1k (walnut points), tex_checker_light_1k (ivory checkers), tex_checker_dark_1k (ebony checkers), env_backdrop_2k (linen table). Byte copies under textures/; originals untouched.",
+        "derivedMaps": "Normal maps (luminance high-pass), roughness maps (luminance variation), die_ivory albedo (brightened/desaturated from tex_checker_light_1k) and the render-only linen normal are generated procedurally by tools/blender/tavla_textures.py.",
+        "procedural": "All geometry; brushed-brass albedo/normal/roughness; doubling-cube numeral atlas (2,4,8,16,32,64 + rings on dark lacquer, 1536x1024); recessed die pips.",
+        "thirdParty": "None. No downloaded HDRIs, models, textures or fonts are shipped. Glyphs were rasterised with the system Noto Serif Bold (SIL OFL) for the cube atlas and plaque; the font file is not bundled.",
+        "reference": "Dimensions/layout/naming: docs/3d-art-direction.md. Mood/staging: assets/designs/desktop_match_lobby/images/image_1.png. No third-party art."
+    },
+    "usage": {
+        "materials": "GLBs are texture-free. Apply manifest.materials by material slot name. For each entry: albedo (sRGB map or null), normal (linear map or null), roughness (linear map or null), roughnessFactor (scalar, or multiplier when a map is present), metalness, normalScale, clearcoat/clearcoatRoughness, sheen*, envMapIntensity, color (hex tint; used when albedo is null, and as a warm grade on CheckerLight/DieIvory). CubeFace also has an optional orm map (G=roughness, B=metalness).",
+        "ao": "board_ao.webp -> aoMap on every board material that has TEXCOORD_1; channel=1, flipY=false, NoColorSpace, aoMapIntensity ~0.85. Do not apply to pieces.glb (they have no uv1).",
+        "lightmap": "board_light.hdr -> optional lightMap on board materials; channel=1, flipY=false, LinearSRGBColorSpace/no color space transform (data), intensity ~0.2-0.35 or skip; tune against the real-time rig. Pieces are not in the lightmap.",
+        "checkers": "Place Checker_Light/Checker_Dark at y=stack.baseY on points, y=stack.barBaseY on the bar; stack along Z from |z|=firstCenterZAbs with spacing 0.755 (top row: -Z, bottom row: +Z).",
+        "die": "Rotate so die.faceNormals[value] maps to +Y; geometry is centred at the origin, size 0.46.",
+        "cube": "Rotate so cube.faceNormals[value] maps to +Y (value 1 -> '64'; 64 is already +Y at rest). Geometry centred at the origin, size 0.56.",
+        "threeGLTFLoaderNote": "GLTFLoader splits multi-primitive glTF meshes into a Group named after the object (<name>) with child Meshes <name>_1, <name>_2: Plaque (Brass, DarkTrim), Die (DieIvory, PipDark), DoublingCube (CubeBrass, CubeFace). All other objects are single Meshes. Materials keep their slot names on the child meshes."
+    },
+    "triangles": {
+        "Frame": 4416,
+        "Trim": 192,
+        "Field": 320,
+        "Points_Light": 216,
+        "Points_Dark": 216,
+        "Bar": 328,
+        "Brass": 1952,
+        "Plaque": 1015,
+        "Checker_Light": 3360,
+        "Checker_Dark": 3360,
+        "Die": 3071,
+        "DoublingCube": 2592
+    },
+    "trianglesTotal": 21038,
+    "buildSeconds": 12.7,
+    "timing": {
+        "buildSeconds": 12.7
+    }
+}
