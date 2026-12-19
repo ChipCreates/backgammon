@@ -74,10 +74,32 @@ export type CameraPreset = 'iso' | 'top' | 'low';
 
 export type GameOverReason = 'bearoff' | 'decline';
 
-export type Route = 'lobby' | 'table' | 'profiles' | 'settings';
+export type Route =
+  | 'lobby'
+  | 'table'
+  | 'leaderboard'
+  | 'profiles'
+  | 'settings'
+  | 'rules'
+  | 'about';
+
+/**
+ * Stable identities captured when a table starts (docs/phase1-sovereign.md §2.1).
+ * Named *Ids* are references to current profiles/opponents; names may go stale
+ * after a rename, ids do not. Null means Guest (hotseat Player 2) or
+ * unattributed (legacy tables).
+ */
+export interface TableIdentity {
+  /** Active local profile id on ivory (null for legacy/unattributed tables). */
+  whiteProfileId: string | null;
+  /** Hotseat Player 2 local profile id; null for Guest or computer mode. */
+  blackProfileId: string | null;
+  /** Computer opponent id in computer mode; null otherwise. */
+  blackBotId: string | null;
+}
 
 /** What the Lobby passes to the App when the user starts a new match. */
-export interface StartMatchArgs {
+export interface StartMatchArgs extends TableIdentity {
   target: number;
   mode: GameMode;
   /** Captured names: active local profile on ivory, chosen second player / opponent on ebony. */

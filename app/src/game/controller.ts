@@ -10,6 +10,7 @@ import {
 } from '../wasm/game';
 import { chooseBotDoubleResponse, chooseBotPlay, isBotTurn } from './bot';
 import { getFixture, parseFixture } from './fixtures';
+import { sanitizeTableIdentity } from './identity';
 import { cloneHistory, lastTurnRecord, type HistoryRecord } from './history';
 import { DEFAULT_WHITE_NAME, defaultBlackName, sanitizeStoredName } from './names';
 import { formatDice, isHit, resultKindLabel, sameMove, moveToken } from './notation';
@@ -66,6 +67,16 @@ export interface TableView {
   /** Captured display names for the two sides (white = ivory, black = ebony). */
   whiteName: string;
   blackName: string;
+  /**
+   * Stable per-game ledger key (docs/phase1-sovereign.md §2.1): derived from
+   * the match seed + the game's index, so it is identical across undo/redo and
+   * across save/restore, and changes on Next game or a new match in the table.
+   */
+  gameKey: string;
+  /** Captured identities (profile/opponent ids); null for Guest/legacy. */
+  whiteProfileId: string | null;
+  blackProfileId: string | null;
+  blackBotId: string | null;
 }
 
 interface UndoEntry {
@@ -96,6 +107,10 @@ export interface CreateOptions {
    */
   whiteName?: string;
   blackName?: string;
+  /** Identities captured at table start (null for Guest/legacy starts). */
+  whiteProfileId?: string | null;
+  blackProfileId?: string | null;
+  blackBotId?: string | null;
 }
 
 function isMatchOver(match: MatchScore): boolean {
@@ -139,6 +154,9 @@ export class TableController {
   private readonly fixture: string | null;
   private readonly whiteName: string;
   private readonly blackName: string;
+  private readonly whiteProfileId: string | null;
+  private readonly blackProfileId: string | null;
+  private readonly blackBotId: string | null;
   private seedCursor: number;
   private gameNumber: number;
   private turnNo: number;
@@ -160,6 +178,9 @@ export class TableController {
     fixture: string | null;
     whiteName: string;
     blackName: string;
+    whiteProfileId: string | null;
+    blackProfileId: string | null;
+    blackBotId: string | null;
     seedCursor: number;
     gameNumber: number;
     turnNo: number;
@@ -177,6 +198,9 @@ export class TableController {
     this.fixture = args.fixture;
     this.whiteName = args.whiteName;
     this.blackName = args.blackName;
+    this.whiteProfileId = args.whiteProfileId;
+    this.blackProfileId = args.blackProfileId;
+    this.blackBotId = args.blackBotId;
     this.seedCursor = args.seedCursor;
     this.gameNumber = args.gameNumber;
     this.turnNo = args.turnNo;
@@ -199,6 +223,7 @@ export class TableController {
     const fixture = parseFixture(options.fixture ?? null);
     const whiteName = sanitizeStoredName(options.whiteName, DEFAULT_WHITE_NAME);
     const blackName = sanitizeStoredName(options.blackName, defaultBlackName(options.mode));
+    const identity = sanitizeTableIdentity(options, options.mode);
     let game: WasmGame;
     try {
       game = createGameForFixture(fixture, seed);
@@ -214,6 +239,9 @@ export class TableController {
       fixture,
       whiteName,
       blackName,
+      whiteProfileId: identity.whiteProfileId,
+      blackProfileId: identity.blackProfileId,
+      blackBotId: identity.blackBotId,
       seedCursor: 1,
       gameNumber: 1,
       turnNo: 0,
@@ -256,6 +284,9 @@ export class TableController {
         fixture: save.extras.fixture,
         whiteName: save.extras.whiteName,
         blackName: save.extras.blackName,
+        whiteProfileId: save.extras.whiteProfileId,
+        blackProfileId: save.extras.blackProfileId,
+        blackBotId: save.extras.blackBotId,
         seedCursor: Math.max(1, save.extras.seedCursor),
         gameNumber: Math.max(1, save.extras.gameNumber),
         turnNo: Math.max(save.extras.turnNo, maxTurnNo),
@@ -361,7 +392,21 @@ export class TableController {
       fixture: this.fixture,
       whiteName: this.whiteName,
       blackName: this.blackName,
+      gameKey: this.gameKey(),
+      whiteProfileId: this.whiteProfileId,
+      blackProfileId: this.blackProfileId,
+      blackBotId: this.blackBotId,
     };
+  }
+
+  /**
+   * Stable id for the game currently in play. The seed base + game index
+   * (`seedCursor - 1`, because the cursor points at the *next* game's index)
+   * survive undo/redo and save/restore; they change on Next game and on a new
+   * match in the same table (the seed cursor keeps advancing across matches).
+   */
+  private gameKey(): string {
+    return `${this.seedBase}-${Math.max(0, this.seedCursor - 1)}`;
   }
 
   /** Display name for a side, captured for the lifetime of this table. */
@@ -811,6 +856,9 @@ export class TableController {
       fixture: this.fixture,
       whiteName: this.whiteName,
       blackName: this.blackName,
+      whiteProfileId: this.whiteProfileId,
+      blackProfileId: this.blackProfileId,
+      blackBotId: this.blackBotId,
     };
     return {
       version: SAVE_VERSION,

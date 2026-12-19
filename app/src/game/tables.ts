@@ -1,6 +1,7 @@
 import type { StorageAdapter } from '../platform/bridge';
 import type { TableView } from './controller';
 import { parseFixture } from './fixtures';
+import { sanitizeTableIdentity } from './identity';
 import { newId } from './ids';
 import { sanitizeStoredName } from './names';
 import { sanitizeSave, type SaveFile } from './save';
@@ -43,6 +44,10 @@ export interface TableRecord {
   /** Names captured into this table when it started (not live lookups). */
   whiteName: string;
   blackName: string;
+  /** Stable identities captured at start; null for Guest/legacy records. */
+  whiteProfileId: string | null;
+  blackProfileId: string | null;
+  blackBotId: string | null;
   summary: TableSummary;
   save: SaveFile;
 }
@@ -96,6 +101,9 @@ export function makeTableRecord(input: {
     target: input.view.target,
     whiteName: input.view.whiteName,
     blackName: input.view.blackName,
+    whiteProfileId: input.view.whiteProfileId,
+    blackProfileId: input.view.blackProfileId,
+    blackBotId: input.view.blackBotId,
     summary: summarizeView(input.view, input.save.savedAt),
     save: input.save,
   };
@@ -263,11 +271,20 @@ function sanitizeRecord(raw: unknown, fallbackNow: number): TableRecord | null {
   if (summary === null) {
     return null;
   }
-  // The captured names in the record are authoritative for display and for
-  // the restored controller; keep save extras in lock-step.
+  // Identity ids: the record is authoritative, the save extras are the
+  // fallback; irrelevant ids are cleared for the mode.
+  const rawIds = sanitizeTableIdentity(raw as { whiteProfileId?: unknown; blackProfileId?: unknown; blackBotId?: unknown }, save.mode);
+  const saveIds = sanitizeTableIdentity(save.extras, save.mode);
+  const identity = {
+    whiteProfileId: rawIds.whiteProfileId ?? saveIds.whiteProfileId,
+    blackProfileId: rawIds.blackProfileId ?? saveIds.blackProfileId,
+    blackBotId: rawIds.blackBotId ?? saveIds.blackBotId,
+  };
+  // The captured names/ids in the record are authoritative for display and
+  // for the restored controller; keep save extras in lock-step.
   const saveWithNames: SaveFile = {
     ...save,
-    extras: { ...save.extras, whiteName, blackName },
+    extras: { ...save.extras, whiteName, blackName, ...identity },
   };
   const createdAt = finiteNonNeg(raw.createdAt, fallbackNow);
   const updatedAt = finiteNonNeg(raw.updatedAt, Math.max(createdAt, summary.savedAt));
@@ -279,6 +296,7 @@ function sanitizeRecord(raw: unknown, fallbackNow: number): TableRecord | null {
     target: save.target,
     whiteName,
     blackName,
+    ...identity,
     summary,
     save: saveWithNames,
   };

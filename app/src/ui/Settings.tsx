@@ -1,10 +1,16 @@
 import { useState } from 'react';
+import type { ProfilesStore } from '../game/profiles';
+import type { ResultsStore } from '../game/results';
 import { CAMERA_LABELS, CAMERA_PRESETS, type Settings as SettingsState } from '../game/settings';
+import type { TablesStore } from '../game/tables';
 import type { CameraPreset } from '../game/types';
+import type { StorageAdapter } from '../platform/bridge';
 import type { HardwareProfile } from '../platform/hardware';
 import { BoardArt } from './BoardArt';
+import { DataCard } from './DataCard';
 import { hardwareCopy } from './hardwareUi';
 import { Icon } from './Icon';
+import { SiteFooter } from './SiteFooter';
 import { SiteHeader } from './SiteHeader';
 import { Toggle } from './Toggle';
 
@@ -17,6 +23,13 @@ interface SettingsProps {
   activeProfileName: string;
   /** Shared hardware probe result (same profile the 3D scene uses). */
   hardware: HardwareProfile;
+  /** Current local stores for the "Your data" card (counts, export, import, clear). */
+  profiles: ProfilesStore;
+  tables: TablesStore;
+  results: ResultsStore;
+  storage: StorageAdapter;
+  /** Reload the app at #/settings after import/clear. */
+  onReload: () => void;
 }
 
 const MATERIALS: { label: string; value: string }[] = [
@@ -28,7 +41,19 @@ const MATERIALS: { label: string; value: string }[] = [
 ];
 
 /** Settings: every switch is wired to the live table/audio and persisted. */
-export function Settings({ settings, onChange, onReset, heroImage, activeProfileName, hardware }: SettingsProps) {
+export function Settings({
+  settings,
+  onChange,
+  onReset,
+  heroImage,
+  activeProfileName,
+  hardware,
+  profiles,
+  tables,
+  results,
+  storage,
+  onReload,
+}: SettingsProps) {
   const [heroFailed, setHeroFailed] = useState(false);
   const showHeroImage = heroImage !== null && !heroFailed;
   const hw = hardwareCopy(hardware);
@@ -118,7 +143,7 @@ export function Settings({ settings, onChange, onReset, heroImage, activeProfile
                     <div>
                       <h3 className="setting-title">Detected hardware</h3>
                       <p className="setting-sub">
-                        One shared probe with the 3D scene. The table always requests the GPU; there is no fake
+                        One shared probe with the 3D scene. The table requests a high-performance WebGL context; there is no fake
                         &ldquo;force GPU&rdquo; switch.
                       </p>
                     </div>
@@ -246,13 +271,33 @@ export function Settings({ settings, onChange, onReset, heroImage, activeProfile
                 </p>
               </article>
 
-              <a className="btn btn--ghost btn--block" href="#/lobby">
-                <Icon name="arrowRight" size={16} />
-                Back to the lobby
-              </a>
+              <DataCard
+                profiles={profiles}
+                tables={tables}
+                results={results}
+                settings={settings}
+                storage={storage}
+                onReload={onReload}
+              />
+
+              <div className="settings-links">
+                <a className="btn btn--ghost btn--block" href="#/lobby">
+                  <Icon name="arrowRight" size={16} />
+                  Back to the lobby
+                </a>
+                <a className="btn btn--ghost btn--block" href="#/rules">
+                  <Icon name="list" size={16} />
+                  How to play &amp; rules
+                </a>
+                <a className="btn btn--ghost btn--block" href="#/about">
+                  <Icon name="info" size={16} />
+                  About this game
+                </a>
+              </div>
             </aside>
           </div>
         </main>
+        <SiteFooter />
       </div>
     </div>
   );

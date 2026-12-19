@@ -5,8 +5,11 @@ import { Icon } from './Icon';
 const NAV_LABELS: Record<Route, string> = {
   lobby: 'Lobby',
   table: 'Table',
+  leaderboard: 'Leaderboards',
   profiles: 'Profiles',
   settings: 'Settings',
+  rules: 'Rules',
+  about: 'About',
 };
 
 interface SiteHeaderProps {

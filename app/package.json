@@ -17,6 +17,7 @@
     "ui-audit": "node scripts/ui-audit.mjs",
     "ui-flow": "node scripts/ui-flow.mjs",
     "ui-followup": "node scripts/ui-followup.mjs",
+    "ui-phase1": "node scripts/ui-phase1.mjs",
     "tauri": "tauri"
   },
   "dependencies": {

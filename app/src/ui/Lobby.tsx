@@ -24,6 +24,7 @@ import { BoardArt } from './BoardArt';
 import { ConfirmDialog } from './ConfirmDialog';
 import { hardwareCopy } from './hardwareUi';
 import { Icon } from './Icon';
+import { SiteFooter } from './SiteFooter';
 import { SiteHeader } from './SiteHeader';
 
 interface LobbyProps {
@@ -134,7 +135,19 @@ export function Lobby({
   const modeLabel = mode === 'computer' ? 'vs casual computer' : 'two players, one device';
 
   const handleStart = () => {
-    onStart({ target, mode, whiteName, blackName });
+    const secondProfile =
+      effectivePlayer2Id === 'guest'
+        ? undefined
+        : otherProfiles.find((profile) => profile.id === effectivePlayer2Id);
+    onStart({
+      target,
+      mode,
+      whiteName,
+      blackName,
+      whiteProfileId: whiteProfile.id,
+      blackProfileId: mode === 'computer' ? null : (secondProfile?.id ?? null),
+      blackBotId: mode === 'computer' ? opponent.id : null,
+    });
   };
 
   const fixtureRecord = pendingTerminate !== null ? getFixture(pendingTerminate.summary.fixture) : null;
@@ -557,6 +570,7 @@ export function Lobby({
             </div>
           </aside>
         </main>
+        <SiteFooter />
       </div>
 
       {pendingTerminate !== null && (

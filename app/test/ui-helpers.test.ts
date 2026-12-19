@@ -85,6 +85,10 @@ function baseView(overrides: Partial<TableView> = {}): TableView {
     fixture: null,
     whiteName: 'Elena V.',
     blackName: 'Marcus K.',
+    gameKey: '20261219-0',
+    whiteProfileId: null,
+    blackProfileId: null,
+    blackBotId: null,
     ...overrides,
   };
 }

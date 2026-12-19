@@ -1,5 +1,6 @@
 import type { StorageAdapter } from '../platform/bridge';
 import { parseFixture } from './fixtures';
+import { sanitizeTableIdentity } from './identity';
 import { DEFAULT_WHITE_NAME, defaultBlackName, sanitizeStoredName } from './names';
 import { isGameOverReason, sanitizeHistory, type HistoryRecord } from './history';
 import { sanitizeSettings, type Settings } from './settings';
@@ -31,6 +32,10 @@ export interface SaveExtras {
   /** Names captured when the table started; old saves get the persona defaults. */
   whiteName: string;
   blackName: string;
+  /** Stable identities captured at table start (null for legacy saves/Guest). */
+  whiteProfileId: string | null;
+  blackProfileId: string | null;
+  blackBotId: string | null;
 }
 
 export interface SaveFile {
@@ -114,6 +119,7 @@ export function sanitizeSave(raw: unknown): SaveFile | null {
       fixture: parseFixture(typeof extrasRaw.fixture === 'string' ? extrasRaw.fixture : null),
       whiteName: sanitizeStoredName(extrasRaw.whiteName, DEFAULT_WHITE_NAME),
       blackName: sanitizeStoredName(extrasRaw.blackName, defaultBlackName(mode)),
+      ...sanitizeTableIdentity(extrasRaw, mode),
     },
   };
 }

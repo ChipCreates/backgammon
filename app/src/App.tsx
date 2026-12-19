@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { TableController, type TableView } from './game/controller';
-import { activeProfile, defaultNamesForMode, loadProfiles, saveProfiles, setActiveOpponent, type ProfilesStore } from './game/profiles';
+import { attributeTables } from './game/identity';
+import { activeProfile, defaultSetupForMode, loadProfiles, saveProfiles, setActiveOpponent, type ProfilesStore } from './game/profiles';
+import { reconcileResult } from './game/resultSync';
+import { loadResults, saveResults, type ResultsStore } from './game/results';
 import { modeFromQuery, parseQuery, replaceHash, routeHref, targetFromQuery, type AppQuery } from './game/router';
 import { clearSave, loadSave, SAVE_KEY } from './game/save';
 import { generateSeed } from './game/seed';
@@ -22,10 +25,13 @@ import {
 import type { Route, StartMatchArgs } from './game/types';
 import { createWebBridge } from './platform/bridge';
 import { detectHardware } from './platform/hardware';
+import { About } from './ui/About';
 import { useControllerView, useHashRoute } from './ui/hooks';
 import { Icon } from './ui/Icon';
+import { Leaderboard } from './ui/Leaderboard';
 import { Lobby } from './ui/Lobby';
 import { Profiles } from './ui/Profiles';
+import { Rules } from './ui/Rules';
 import { Settings } from './ui/Settings';
 import { Table } from './ui/Table';
 import { initGameWasm } from './wasm/game';
@@ -35,7 +41,15 @@ type WasmState = 'loading' | 'ready' | 'error';
 /** Blender beauty render served from app/public/3d (falls back to SVG art on error). */
 const HERO_IMAGE = './3d/preview_table.webp';
 
-const KNOWN_ROUTES: readonly string[] = ['lobby', 'table', 'profiles', 'settings'];
+const KNOWN_ROUTES: readonly string[] = [
+  'lobby',
+  'table',
+  'leaderboard',
+  'profiles',
+  'settings',
+  'rules',
+  'about',
+];
 
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -112,6 +126,8 @@ export default function App() {
   const profilesRef = useRef(profiles);
   const [tables, setTables] = useState<TablesStore>(() => loadTables(bridge.storage).store);
   const tablesRef = useRef(tables);
+  const [results, setResults] = useState<ResultsStore>(() => loadResults(bridge.storage).store);
+  const resultsRef = useRef(results);
 
   const [controller, setController] = useState<TableController | null>(null);
   const controllerRef = useRef<TableController | null>(null);
@@ -142,6 +158,9 @@ export default function App() {
   useEffect(() => {
     tablesRef.current = tables;
   }, [tables]);
+  useEffect(() => {
+    resultsRef.current = results;
+  }, [results]);
 
   // ------------------------------------------------------------ store writers
   const applyProfiles = useCallback(
@@ -158,6 +177,15 @@ export default function App() {
       tablesRef.current = next;
       setTables(next);
       saveTables(bridge.storage, next);
+    },
+    [bridge.storage],
+  );
+
+  const applyResults = useCallback(
+    (next: ResultsStore) => {
+      resultsRef.current = next;
+      setResults(next);
+      saveResults(bridge.storage, next);
     },
     [bridge.storage],
   );
@@ -225,6 +253,24 @@ export default function App() {
           clearSave(bridge.storage);
         }
 
+        // Best-effort identity attribution for legacy/imported tables that
+        // were saved before ids existed (match captured names to current
+        // profiles/opponents); attributed ids are persisted into the record
+        // and its save extras.
+        nextTables = attributeTables(nextTables, profilesResult.store);
+
+        // Results ledger: keep every valid record; a wholly unreadable store
+        // is empty and gets a discard notice, partial repairs keep the rest.
+        const resultsResult = loadResults(bridge.storage);
+        if (resultsResult.corrupt) {
+          notices.push(
+            resultsResult.store.results.length === 0
+              ? 'Saved leaderboard results could not be read and were discarded.'
+              : 'Some saved leaderboard results could not be read and were removed; the rest are kept.',
+          );
+        }
+        applyResults(resultsResult.store);
+
         // Persist the sanitized/empty/migrated store so the next boot is clean.
         applyTables(nextTables);
         if (notices.length > 0) {
@@ -243,7 +289,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [applyProfiles, applyTables, bridge.storage]);
+  }, [applyProfiles, applyResults, applyTables, bridge.storage]);
 
   // Persist settings on every change (and on first load, harmlessly).
   useEffect(() => {
@@ -297,6 +343,29 @@ export default function App() {
     applyTables(upsertTable(tablesRef.current, record));
   }, [applyTables]);
 
+  /**
+   * Reconcile the live table's current game with the results ledger right now
+   * (used before the controller is replaced/disposed, and by the view effect).
+   * Upserts at gameover (non-fixture), removes the record for the live gameKey
+   * when the ending is undone/left, and never touches other games/tables.
+   */
+  const syncLiveResult = useCallback(() => {
+    const current = controllerRef.current;
+    const id = liveTableIdRef.current;
+    const currentView = viewRef.current;
+    if (current === null || id === null || currentView === null) {
+      return;
+    }
+    try {
+      const outcome = reconcileResult(resultsRef.current, id, currentView);
+      if (outcome.changed) {
+        applyResults(outcome.store);
+      }
+    } catch {
+      // Result reconciliation is best-effort; it must never break play.
+    }
+  }, [applyResults]);
+
   const startNewMatch = useCallback(
     (args: StartMatchArgs, options?: { auto?: boolean }): boolean => {
       const fromTableRoute = options?.auto === true || route === 'table';
@@ -318,7 +387,9 @@ export default function App() {
       }
       try {
         // The previous live table is flushed (and stays in Local tables), then
-        // disposed when the new controller attaches.
+        // disposed when the new controller attaches. Its result (if the game
+        // was over) is recorded first.
+        syncLiveResult();
         flushLive();
         const seed = query.seed ?? generateSeed();
         const next = TableController.create({
@@ -328,6 +399,12 @@ export default function App() {
           fixture: query.fixture,
           whiteName: args.whiteName,
           blackName: args.blackName,
+          // Captured identities flow Lobby/auto-start -> App -> controller ->
+          // TableView/save/TableRecord so finished games are attributed to
+          // profiles/opponents instead of Guest.
+          whiteProfileId: args.whiteProfileId,
+          blackProfileId: args.blackProfileId,
+          blackBotId: args.blackBotId,
         });
         const now = Date.now();
         const id = newTableId();
@@ -363,7 +440,7 @@ export default function App() {
         return false;
       }
     },
-    [applyTables, flushLive, query.fixture, query.seed, route, wasmState],
+    [applyTables, flushLive, query.fixture, query.seed, route, syncLiveResult, wasmState],
   );
 
   const openTable = useCallback(
@@ -384,6 +461,7 @@ export default function App() {
         setTableNotice('The table is still warming up. Try again in a moment.');
         return false;
       }
+      syncLiveResult();
       flushLive();
       let restored: TableController;
       try {
@@ -413,13 +491,16 @@ export default function App() {
       }
       return true;
     },
-    [applyTables, flushLive, route, wasmState],
+    [applyTables, flushLive, route, syncLiveResult, wasmState],
   );
 
   const terminateTable = useCallback(
     (id: string): void => {
       const wasLive = liveTableIdRef.current === id;
       if (wasLive) {
+        // Ensure a finished game is in the ledger before the controller goes
+        // away; results deliberately survive termination.
+        syncLiveResult();
         const current = controllerRef.current;
         controllerRef.current = null;
         liveTableIdRef.current = null;
@@ -436,7 +517,7 @@ export default function App() {
           : 'Table terminated. Other tables are untouched.',
       );
     },
-    [applyTables],
+    [applyResults, applyTables, syncLiveResult],
   );
 
   const lobbySetOpponent = useCallback(
@@ -471,6 +552,24 @@ export default function App() {
       // Autosave is best-effort; the in-memory match keeps working.
     }
   }, [applyTables, controller, liveTableId, settings, view]);
+
+  // Result ledger reconciliation on every live view change. This is separate
+  // from table autosave: a finished game is recorded even if the user then
+  // returns to the Lobby and terminates the table; undoing the ending removes
+  // the record again; redoing it re-adds the same canonical id.
+  useEffect(() => {
+    if (controller === null || view === null || liveTableId === null) {
+      return;
+    }
+    try {
+      const outcome = reconcileResult(resultsRef.current, liveTableId, view);
+      if (outcome.changed) {
+        applyResults(outcome.store);
+      }
+    } catch {
+      // Result reconciliation is best-effort; it must never break play.
+    }
+  }, [applyResults, controller, liveTableId, view]);
 
   // `#/table` with no live session:
   //   ?seed= -> always a fresh deterministic table (as before)
@@ -508,13 +607,16 @@ export default function App() {
     }
 
     const mode = modeFromQuery(query);
-    const names = defaultNamesForMode(profilesRef.current, mode);
+    const setup = defaultSetupForMode(profilesRef.current, mode);
     startNewMatch(
       {
         target: targetFromQuery(query),
         mode,
-        whiteName: names.whiteName,
-        blackName: names.blackName,
+        whiteName: setup.whiteName,
+        blackName: setup.blackName,
+        whiteProfileId: setup.whiteProfileId,
+        blackProfileId: setup.blackProfileId,
+        blackBotId: setup.blackBotId,
       },
       { auto: true },
     );
@@ -532,6 +634,13 @@ export default function App() {
     if (window.location.hash !== routeHref(next)) {
       window.location.hash = routeHref(next);
     }
+  }, []);
+
+  const reloadToSettings = useCallback(() => {
+    if (window.location.hash !== routeHref('settings')) {
+      window.location.hash = routeHref('settings');
+    }
+    window.location.reload();
   }, []);
 
   const activeProfileName = activeProfile(profiles).name;
@@ -555,6 +664,8 @@ export default function App() {
         hardware={hardware}
       />
     );
+  } else if (route === 'leaderboard') {
+    screen = <Leaderboard results={results} profiles={profiles} activeProfileName={activeProfileName} />;
   } else if (route === 'profiles') {
     screen = <Profiles profiles={profiles} onChange={applyProfiles} notice={storeNotice} />;
   } else if (route === 'settings') {
@@ -566,8 +677,17 @@ export default function App() {
         heroImage={HERO_IMAGE}
         activeProfileName={activeProfileName}
         hardware={hardware}
+        profiles={profiles}
+        tables={tables}
+        results={results}
+        storage={bridge.storage}
+        onReload={reloadToSettings}
       />
     );
+  } else if (route === 'rules') {
+    screen = <Rules activeProfileName={activeProfileName} />;
+  } else if (route === 'about') {
+    screen = <About activeProfileName={activeProfileName} />;
   } else if (wasmState === 'error') {
     screen = (
       <BootScreen

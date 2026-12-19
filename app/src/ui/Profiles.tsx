@@ -16,6 +16,7 @@ import {
 } from '../game/profiles';
 import { ConfirmDialog } from './ConfirmDialog';
 import { Icon } from './Icon';
+import { SiteFooter } from './SiteFooter';
 import { SiteHeader } from './SiteHeader';
 
 interface ProfilesProps {
@@ -604,6 +605,7 @@ export function Profiles({ profiles, onChange, notice }: ProfilesProps) {
             </aside>
           </div>
         </main>
+        <SiteFooter />
       </div>
 
       {pendingDelete !== null && (

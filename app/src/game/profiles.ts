@@ -10,7 +10,7 @@ import {
   isValidName,
   nameKey,
 } from './names';
-import type { GameMode } from './types';
+import type { GameMode, TableIdentity } from './types';
 
 /**
  * Local profiles + named computer opponents. Pure data + localStorage via the
@@ -262,6 +262,26 @@ export function defaultNamesForMode(store: ProfilesStore, mode: GameMode): Setup
   return {
     whiteName: activeProfile(store).name,
     blackName: mode === 'computer' ? activeOpponent(store).name : defaultSecondPlayerName(store),
+  };
+}
+
+export interface DefaultSetup extends SetupNames, TableIdentity {}
+
+/**
+ * Full default setup for a fresh table started without Lobby selections:
+ * names plus the captured identities (active profile / first other profile or
+ * Guest / active computer opponent).
+ */
+export function defaultSetupForMode(store: ProfilesStore, mode: GameMode): DefaultSetup {
+  const white = activeProfile(store);
+  const opponent = activeOpponent(store);
+  const second = player2Options(store)[0] ?? null;
+  return {
+    whiteName: white.name,
+    blackName: mode === 'computer' ? opponent.name : (second?.name ?? GUEST_NAME),
+    whiteProfileId: white.id,
+    blackProfileId: mode === 'computer' ? null : (second?.id ?? null),
+    blackBotId: mode === 'computer' ? opponent.id : null,
   };
 }
 

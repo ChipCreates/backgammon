@@ -98,6 +98,11 @@ async function metrics(page) {
         table: !!document.querySelector('[data-testid="table-screen"]'),
         settings: !!document.querySelector('[data-testid="settings-screen"]'),
         profiles: !!document.querySelector('[data-testid="profiles-screen"]'),
+        leaderboard: !!document.querySelector('[data-testid="leaderboard-screen"]'),
+        rules: !!document.querySelector('[data-testid="rules-screen"]'),
+        about: !!document.querySelector('[data-testid="about-screen"]'),
+        footer: !!document.querySelector('[data-testid="site-footer"]'),
+        dataCard: !!document.querySelector('[data-testid="data-card"]'),
         boardReady: document.querySelector('[data-testid="board-scene"]')?.getAttribute('data-board-ready'),
         boardError: document.querySelector('[data-testid="board-scene"]')?.getAttribute('data-board-error'),
         gpuClass: document.querySelector('[data-testid="board-scene"]')?.getAttribute('data-gpu-class'),
@@ -209,7 +214,8 @@ for (const view of VIEWPORTS) {
   if (!m.selectors.settings) note(view.name, 'error', 'settings-screen testid missing');
   if (m.overflowX) note(view.name, 'error', 'horizontal overflow on settings');
   if (!m.selectors.hardwareStatus) note(view.name, 'error', 'hardware-status missing on settings');
-  console.log(`hardware on settings: ${JSON.stringify({ status: m.selectors.hardwareStatus, renderer: m.selectors.hardwareRenderer })}`);
+  if (!m.selectors.dataCard) note(view.name, 'error', 'data-card missing on settings');
+  console.log(`hardware on settings: ${JSON.stringify({ status: m.selectors.hardwareStatus, renderer: m.selectors.hardwareRenderer, dataCard: m.selectors.dataCard })}`);
 
   // Profiles ------------------------------------------------------------
   await page.goto(`${APP_URL}/#/profiles`, { waitUntil: 'domcontentloaded' });
@@ -220,6 +226,24 @@ for (const view of VIEWPORTS) {
   console.log(`metrics profiles: ${JSON.stringify(m)}`);
   if (!m.selectors.profiles) note(view.name, 'error', 'profiles-screen testid missing');
   if (m.overflowX) note(view.name, 'error', 'horizontal overflow on profiles');
+
+  // Leaderboards / Rules / About ---------------------------------------
+  for (const [screen, selector] of [
+    ['leaderboard', 'leaderboard-screen'],
+    ['rules', 'rules-screen'],
+    ['about', 'about-screen'],
+  ]) {
+    await page.goto(`${APP_URL}/#/${screen}`, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector(`[data-testid="${selector}"]`, { timeout: 15000 }).catch(() => {});
+    await settle(page, 500);
+    await capture(page, view, screen);
+    m = await metrics(page);
+    if (!m.selectors[screen]) note(view.name, 'error', `${screen}-screen testid missing`);
+    if (m.overflowX) note(view.name, 'error', `horizontal overflow on ${screen}`);
+    if (view.name === 'desktop') {
+      console.log(`metrics ${screen}: ${JSON.stringify({ overflowX: m.overflowX, footer: m.selectors.footer })}`);
+    }
+  }
 
   await context.close();
 }

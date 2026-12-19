@@ -10,6 +10,12 @@ interface ConfirmDialogProps {
   icon?: IconName;
   /** data-testid on the dialog card itself. */
   testId: string;
+  /**
+   * Optional secondary test hook on the modal backdrop (docs/phase1-sovereign.md
+   * names the data dialogs both with and without a `data-` prefix; the backdrop
+   * carries the alias so both selectors find a visible element with the text).
+   */
+  aliasTestId?: string;
   confirmTestId: string;
   cancelTestId: string;
   onConfirm: () => void;
@@ -30,6 +36,7 @@ export function ConfirmDialog({
   tone = 'danger',
   icon = 'trash',
   testId,
+  aliasTestId,
   confirmTestId,
   cancelTestId,
   onConfirm,
@@ -97,6 +104,7 @@ export function ConfirmDialog({
     <div
       className="modal-backdrop"
       role="presentation"
+      data-testid={aliasTestId}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) {
           onCancel();

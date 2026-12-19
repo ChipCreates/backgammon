@@ -772,6 +772,149 @@ describe('captured display names', () => {
   });
 });
 
+describe('gameKey + captured identities (Phase 1)', () => {
+  it('captures identities and keeps gameKey stable through moves, undo/redo and save/restore', () => {
+    const c = TableController.create({
+      mode: 'hotseat',
+      target: 7,
+      seed: SEED,
+      fixture: 'endgame-single',
+      whiteName: 'Ada Lovelace',
+      blackName: 'Grace Hopper',
+      whiteProfileId: 'p-ada',
+      blackProfileId: 'p-grace',
+      blackBotId: 'bot-ignored-in-hotseat',
+    });
+    const v = c.getView();
+    expect(v.whiteProfileId).toBe('p-ada');
+    expect(v.blackProfileId).toBe('p-grace');
+    expect(v.blackBotId).toBeNull();
+    expect(v.gameKey).toBe(`${SEED}-0`);
+    const key0 = v.gameKey;
+
+    c.roll();
+    expect(c.getView().gameKey).toBe(key0);
+    const off = c.getView().legalMoves.filter((m) => m.to.kind === 'off');
+    expect(off.length).toBeGreaterThan(0);
+    expect(c.move(off[0] as Move)).toBe(true);
+    expect(c.getView().phase.kind).toBe('gameover');
+    expect(c.getView().gameKey).toBe(key0);
+
+    // undo the winning move / redo it: the gameKey (the game's identity) is unchanged
+    c.undo();
+    expect(c.getView().phase.kind).toBe('moving');
+    expect(c.getView().gameKey).toBe(key0);
+    expect(c.move(off[0] as Move)).toBe(true);
+    expect(c.getView().gameKey).toBe(key0);
+
+    // save/restore keeps the gameKey and the captured identities
+    const save = sanitizeSave(c.toSave(DEFAULT_SETTINGS));
+    expect(save?.extras.whiteProfileId).toBe('p-ada');
+    expect(save?.extras.blackProfileId).toBe('p-grace');
+    expect(save?.extras.blackBotId).toBeNull();
+    const restored = TableController.restore(save as NonNullable<typeof save>);
+    expect(restored.getView().gameKey).toBe(key0);
+    expect(restored.getView().whiteProfileId).toBe('p-ada');
+    expect(restored.getView().blackProfileId).toBe('p-grace');
+    expect(restored.getView().blackBotId).toBeNull();
+    restored.dispose();
+
+    // Next game -> new gameKey; undo Next game -> the finished game's key again
+    c.nextGame();
+    const key1 = c.getView().gameKey;
+    expect(key1).not.toBe(key0);
+    expect(key1).toBe(`${SEED}-1`);
+    expect(c.getView().whiteProfileId).toBe('p-ada');
+    c.undo();
+    expect(c.getView().phase.kind).toBe('gameover');
+    expect(c.getView().gameKey).toBe(key0);
+    c.nextGame();
+    expect(c.getView().gameKey).toBe(key1);
+    c.dispose();
+  });
+
+  it('a new match in the same table gets a fresh gameKey; computer ids are cleaned by mode', () => {
+    const c = TableController.create({
+      mode: 'computer',
+      target: 3,
+      seed: SEED,
+      fixture: 'endgame-backgammon',
+      whiteName: 'Ada Lovelace',
+      blackName: 'Rita B.',
+      whiteProfileId: 'p-ada',
+      blackProfileId: 'p-ignored-in-computer-mode',
+      blackBotId: 'b-rita',
+    });
+    let v = c.getView();
+    expect(v.whiteProfileId).toBe('p-ada');
+    expect(v.blackProfileId).toBeNull();
+    expect(v.blackBotId).toBe('b-rita');
+    const key0 = v.gameKey;
+
+    c.roll();
+    const off = c.getView().legalMoves.filter((m) => m.to.kind === 'off');
+    expect(off.length).toBeGreaterThan(0);
+    c.move(off[0] as Move);
+    v = c.getView();
+    expect(v.matchOver).toBe(true);
+    expect(v.matchWinner).toBe('white');
+    expect(v.gameKey).toBe(key0);
+
+    // New match in the same table: match resets, game 1, but the gameKey advances (seed cursor keeps going).
+    c.nextGame();
+    v = c.getView();
+    expect(v.matchOver).toBe(false);
+    expect(v.match.score).toEqual([0, 0]);
+    expect(v.gameNumber).toBe(1);
+    expect(v.phase.kind).toBe('preroll');
+    expect(v.gameKey).not.toBe(key0);
+    expect(v.gameKey).toBe(`${SEED}-1`);
+    expect(v.whiteProfileId).toBe('p-ada');
+    expect(v.blackBotId).toBe('b-rita');
+    expect(v.blackProfileId).toBeNull();
+
+    // Undo the new match: the completed match + its gameKey are back.
+    c.undo();
+    v = c.getView();
+    expect(v.matchOver).toBe(true);
+    expect(v.gameKey).toBe(key0);
+    c.dispose();
+  });
+
+  it('old saves without identity fields restore with null identities and a usable gameKey', () => {
+    const c = TableController.create({
+      mode: 'hotseat',
+      target: 7,
+      seed: SEED,
+      whiteName: 'Ada Lovelace',
+      blackName: 'Guest',
+      whiteProfileId: 'p-ada',
+      blackProfileId: null,
+      blackBotId: null,
+    });
+    expect(c.getView().whiteProfileId).toBe('p-ada');
+    const save = sanitizeSave(c.toSave(DEFAULT_SETTINGS));
+    expect(save?.extras.whiteProfileId).toBe('p-ada');
+    const raw = JSON.parse(JSON.stringify(save)) as { extras: Record<string, unknown> };
+    delete raw.extras.whiteProfileId;
+    delete raw.extras.blackProfileId;
+    delete raw.extras.blackBotId;
+    const old = sanitizeSave(raw);
+    expect(old?.extras.whiteProfileId).toBeNull();
+    expect(old?.extras.blackProfileId).toBeNull();
+    expect(old?.extras.blackBotId).toBeNull();
+    const restored = TableController.restore(old as NonNullable<typeof old>);
+    expect(restored.getView().whiteProfileId).toBeNull();
+    expect(restored.getView().blackProfileId).toBeNull();
+    expect(restored.getView().blackBotId).toBeNull();
+    expect(restored.getView().gameKey).toBe(`${SEED}-0`);
+    expect(restored.getView().whiteName).toBe('Ada Lovelace');
+    expect(restored.getView().blackName).toBe('Guest');
+    restored.dispose();
+    c.dispose();
+  });
+});
+
 describe('casual computer mode', () => {
   it('plays only engine-legal actions and can finish a match with the human autopilot', () => {
     const c = TableController.create({ mode: 'computer', target: 3, seed: '999' });
