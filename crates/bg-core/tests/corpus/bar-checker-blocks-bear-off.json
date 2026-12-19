@@ -1,0 +1,73 @@
+{
+  "id": "bar-checker-blocks-bear-off",
+  "rule": "6",
+  "description": "White is otherwise all-home ({1:13, 5:1}) but has one checker on the bar. Bear-off is illegal even with an exact-match die, because the bar-empty precondition fails; white must re-enter the bar checker first.",
+  "position": {
+    "points": [
+      13,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      -15
+    ],
+    "bar_white": 1,
+    "bar_black": 0,
+    "off_white": 0,
+    "off_black": 0,
+    "cube": 1,
+    "cube_owner": null,
+    "to_move": "white"
+  },
+  "dice": [
+    5,
+    3
+  ],
+  "expect": {
+    "kind": "assertions",
+    "assertions": [
+      {
+        "move": {
+          "from": "bar",
+          "to": 20,
+          "die": 5
+        },
+        "legal": true
+      },
+      {
+        "move": {
+          "from": "bar",
+          "to": 22,
+          "die": 3
+        },
+        "legal": true
+      },
+      {
+        "bear_off": {
+          "from": 5,
+          "die": 5
+        },
+        "legal": false
+      }
+    ]
+  },
+  "note": "DERIVATION. White board checkers {1:13, 5:1} = 14, all in home, plus bar_white=1 => 15. S6 bear-off precondition: every active checker in home AND bar EMPTY. The bar is NOT empty, so NO bear-off is legal \u2014 even though die 5 exactly matches point 5 (bear(5,5,False)). S4: the bar checker must be re-entered first; white enters black's home (19..24), die d -> 25-d: die 5 -> 20, die 3 -> 22, both empty (black has all 15 on 24), so both entries are legal. FRAMING NOTE: on the mover's own turn the mover cannot put its OWN checker on the bar (only the opponent's moves hit), so a bar checker blocking bear-off necessarily comes from an EARLIER hit; this case pins the consequence: the S6 bar-empty precondition makes bear-off illegal until the bar checker re-enters.)"
+}

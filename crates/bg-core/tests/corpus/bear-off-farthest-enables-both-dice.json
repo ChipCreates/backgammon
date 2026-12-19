@@ -1,0 +1,81 @@
+{
+  "id": "bear-off-farthest-enables-both-dice",
+  "rule": "6.1",
+  "description": "White home {1:12, 2:2, 5:1}. Die 6 is oversized and bears the farthest (point 5) ONLY; die 1 then bears point 1 exactly. A both-dice play exists, so both dice must be used \u2014 and the farthest-only choice is what makes the second bear-off possible.",
+  "position": {
+    "points": [
+      12,
+      2,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      -15
+    ],
+    "bar_white": 0,
+    "bar_black": 0,
+    "off_white": 0,
+    "off_black": 0,
+    "cube": 1,
+    "cube_owner": null,
+    "to_move": "white"
+  },
+  "dice": [
+    6,
+    1
+  ],
+  "expect": {
+    "kind": "assertions",
+    "assertions": [
+      {
+        "require": "both_dice"
+      },
+      {
+        "bear_off": {
+          "from": 5,
+          "die": 6
+        },
+        "legal": true
+      },
+      {
+        "bear_off": {
+          "from": 1,
+          "die": 6
+        },
+        "legal": false
+      },
+      {
+        "bear_off": {
+          "from": 2,
+          "die": 6
+        },
+        "legal": false
+      },
+      {
+        "bear_off": {
+          "from": 1,
+          "die": 1
+        },
+        "legal": true
+      }
+    ]
+  },
+  "note": "DERIVATION. White occupied home points {1,2,5}; needs = {1,2,5}. Die 6: no exact match (no need 6); 6 > every need (max 5), so it is an OVERSIZED bear and may bear ONLY the farthest point (5) \u2014 points 1 and 2 are not bearable with die 6 (S6.1 farthest-only). Die 1: exact match with point 1, so it bears point 1. A play using both dice exists (bear 5 with die 6, bear 1 with die 1), so by S5.1 both dice MUST be used (require both_dice). INTERACTION: the farthest-only rule forces die 6 to take point 5, which LEAVES point 1 available for die 1's exact bear-off. A wrong 'bear the nearest' implementation would take point 1 with die 6, leaving die 1 with no exact match and 1 < the new farthest (2), so die 1 could not bear \u2014 the both-dice play would be impossible. Farthest-only is therefore exactly what enables the maximal both-dice play."
+}
