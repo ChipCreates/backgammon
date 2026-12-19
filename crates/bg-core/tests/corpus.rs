@@ -1,25 +1,32 @@
-//! Corpus loader and corpus-driven tests (phases 1-2).
+//! Corpus loader and corpus-driven tests (phases 1-3).
 //!
 //! Loads every case in `tests/corpus/*.json` into loader-local structs
 //! (parsed via `serde_json::Value`; `serde_json` is a DEV-dependency only —
 //! ADR 0011 "zero runtime dependencies"), converts the `position` block to
 //! [`bg_core::Position`] at the boundary, and runs [`Position::validate`].
 //!
-//! Phase 2 additionally verifies every `expect` block of kind `assertions`:
-//! `move` / `bear_off` legality against [`bg_core::legal_moves`], and `hit`
-//! against the destination's opposing-checker count. Assertions that are
-//! derived from a multi-move SEQUENCE (mover holds neither source point in
-//! the case position) are skipped and counted — they become verifiable once
-//! play generation lands (phase 3).
+//! Phase 2 verifies every `expect` block of kind `assertions`: `move` /
+//! `bear_off` legality against [`bg_core::legal_moves`], and `hit` against
+//! the destination's opposing-checker count.
 //!
-//! Expectation blocks phase 2 does not need (`require`, `no_moves`, `cube`,
-//! `score`, `opening`, `dice`, `description`) are IGNORED by the loader,
-//! not reinterpreted.
+//! Phase 3 additionally verifies, for every case that carries `dice`:
+//! [`bg_core::legal_plays`] structure (apply-validity of every play),
+//! `require` assertions (`both_dice`, `higher_die`), `no_moves` cases (the
+//! empty-play marker, §5.3), sequence-derived move assertions (the move must
+//! appear in some legal play), and [`bg_core::legal_next_moves`] coverage
+//! (§4.3 + §9 item 8).
+//!
+//! Expectation kinds phase 3 does not consume (`cube`, `cube_decline`,
+//! `score`, `opening`) are IGNORED by the loader, not reinterpreted; cube
+//! legality, scoring, and the opening roll land in later phases.
 
 use std::fs;
 use std::path::PathBuf;
 
-use bg_core::{legal_moves, Cube, Location, Move, Player, Position};
+use bg_core::{
+    apply_play, legal_moves, legal_next_moves, legal_plays, Cube, DiceRemaining, Location, Move,
+    Play, Player, Position,
+};
 
 /// Loader-local mirror of a corpus `position` block. Deliberately NOT a
 /// bg-core type: conversion to [`Position`] happens only at the boundary.
@@ -44,7 +51,8 @@ enum RawLoc {
 }
 
 /// Loader-local mirror of one entry in an `expect` block of kind
-/// `assertions`. `require` entries are phase-3 (play generation) concerns.
+/// `assertions`. `require` entries carry an optional `die` (pinned by
+/// `higher_die`).
 #[derive(Debug)]
 enum RawAssertion {
     Move {
@@ -66,20 +74,24 @@ enum RawAssertion {
     },
     Require {
         kind: String,
+        die: Option<u8>,
     },
 }
 
-/// Loader-local mirror of a corpus case. `description` and `dice` stay
-/// ignored; `expect` is consumed only for `assertions` cases in phase 2.
+/// Loader-local mirror of a corpus case.
 struct RawCase {
     id: String,
-    /// Parsed but unused in phase 1-2; later phases filter by rule section.
+    /// Parsed but unused in phases 1-3; later phases filter by rule section.
     #[allow(dead_code)]
     rule: String,
     position: RawPosition,
-    /// `Some` only when `expect.kind == "assertions"`; every other kind is
-    /// ignored (a later phase consumes `require`, cube, score, ...).
+    /// The rolled dice. Present for assertion / no_moves / cube-after-roll /
+    /// opening cases; absent for cube and score cases.
+    dice: Option<[u8; 2]>,
+    /// `Some` only when `expect.kind == "assertions"`.
     expect: Option<Vec<RawAssertion>>,
+    /// True when `expect.kind == "no_moves"` (§5.3).
+    no_moves: bool,
 }
 
 fn corpus_dir() -> PathBuf {
@@ -206,8 +218,13 @@ fn parse_die(v: &serde_json::Value, what: &str) -> Result<u8, String> {
 
 fn parse_assertion(a: &serde_json::Value) -> Result<RawAssertion, String> {
     if let Some(k) = a.get("require").and_then(|x| x.as_str()) {
+        let die = match a.get("die") {
+            None | Some(serde_json::Value::Null) => None,
+            Some(d) => Some(parse_die(d, "require.die")?),
+        };
         return Ok(RawAssertion::Require {
             kind: k.to_string(),
+            die,
         });
     }
     if let Some(m) = a.get("move") {
@@ -251,36 +268,58 @@ fn parse_assertion(a: &serde_json::Value) -> Result<RawAssertion, String> {
     Err("assertion has none of 'require', 'move', 'hit', 'bear_off'".to_string())
 }
 
-/// `Some` only for `expect.kind == "assertions"`; every other expectation
-/// kind is ignored by this phase (not reinterpreted).
-fn parse_expect(v: &serde_json::Value) -> Result<Option<Vec<RawAssertion>>, String> {
+/// `expect` block: `(assertions, no_moves)`. `assertions` is `Some` only for
+/// `kind == "assertions"`; `no_moves` is true for `kind == "no_moves"`.
+/// Every other kind is ignored by this phase (not reinterpreted).
+fn parse_expect(v: &serde_json::Value) -> Result<(Option<Vec<RawAssertion>>, bool), String> {
     let Some(expect) = v.get("expect") else {
-        return Ok(None);
+        return Ok((None, false));
     };
     let kind = expect.get("kind").and_then(|x| x.as_str()).unwrap_or("");
-    if kind != "assertions" {
-        return Ok(None);
+    match kind {
+        "assertions" => {
+            let assertions = expect
+                .get("assertions")
+                .and_then(|x| x.as_array())
+                .ok_or_else(|| "'expect.assertions' missing or not an array".to_string())?;
+            let mut out = Vec::new();
+            for a in assertions {
+                out.push(parse_assertion(a)?);
+            }
+            Ok((Some(out), false))
+        }
+        "no_moves" => Ok((None, true)),
+        _ => Ok((None, false)),
     }
-    let assertions = expect
-        .get("assertions")
-        .and_then(|x| x.as_array())
-        .ok_or_else(|| "'expect.assertions' missing or not an array".to_string())?;
-    let mut out = Vec::new();
-    for a in assertions {
-        out.push(parse_assertion(a)?);
-    }
-    Ok(Some(out))
 }
 
 fn parse_case(v: &serde_json::Value) -> Result<RawCase, String> {
     let position = v
         .get("position")
         .ok_or_else(|| "'position' missing".to_string())?;
+    let dice = match v.get("dice") {
+        None | Some(serde_json::Value::Null) => None,
+        Some(d) => {
+            let arr = d
+                .as_array()
+                .ok_or_else(|| "'dice' is not an array".to_string())?;
+            if arr.len() != 2 {
+                return Err(format!("'dice' has {} entries, expected 2", arr.len()));
+            }
+            Some([
+                parse_die(&arr[0], "dice[0]")?,
+                parse_die(&arr[1], "dice[1]")?,
+            ])
+        }
+    };
+    let (expect, no_moves) = parse_expect(v)?;
     Ok(RawCase {
         id: as_str(v, "id")?,
         rule: as_str(v, "rule")?,
         position: parse_position(position)?,
-        expect: parse_expect(v)?,
+        dice,
+        expect,
+        no_moves,
     })
 }
 
@@ -404,10 +443,9 @@ fn single_move_legality_matches_corpus_assertions() {
             .unwrap_or_else(|e| panic!("{}: convert failed: {e}", case.id));
         for a in &assertions {
             match a {
-                RawAssertion::Require { kind } => {
-                    // Phase 3 (play generation + maximality) consumes these.
+                RawAssertion::Require { .. } => {
+                    // Consumed by the phase-3 test; ignored here.
                     ignored_requires += 1;
-                    let _ = kind;
                 }
                 RawAssertion::Move {
                     from,
@@ -417,7 +455,8 @@ fn single_move_legality_matches_corpus_assertions() {
                 } => {
                     // Sequence-derived: legal only within a multi-move play,
                     // because the mover does not hold the source in the case
-                    // position. Skipped until phase 3; counted below.
+                    // position. Skipped here; verified by containment in the
+                    // phase-3 test below. Counted for drift detection.
                     if *legal && !mover_holds(&pos, from) {
                         skipped_sequence += 1;
                         continue;
@@ -485,8 +524,9 @@ fn single_move_legality_matches_corpus_assertions() {
 
     println!(
         "assertion checks: {checked_moves} moves, {checked_bear_offs} bear-offs, \
-         {checked_hits} hits; {ignored_requires} require entries ignored (phase 3); \
-         {skipped_sequence} sequence-derived assertions skipped (phase 3)"
+         {checked_hits} hits; {ignored_requires} require entries ignored here (phase-3 \
+         test consumes them); {skipped_sequence} sequence-derived assertions skipped here \
+         (phase-3 test verifies them by containment)"
     );
     // Pinned at 4 as of the phase-2 corpus: two in `unblock-other-die`
     // (22->19 die 3, 21->19 die 2) and two in `doubles-play-both` (10->7,
@@ -496,4 +536,174 @@ fn single_move_legality_matches_corpus_assertions() {
         skipped_sequence, 4,
         "sequence-derived assertion count changed"
     );
+}
+
+#[test]
+fn play_generation_matches_corpus_cases() {
+    let mut checked_cases = 0;
+    let mut checked_plays = 0;
+    let mut checked_requires = 0;
+    let mut checked_no_moves = 0;
+    let mut checked_sequence_moves = 0;
+    let mut blocked_higher_die = 0;
+
+    for path in corpus_files() {
+        let case = load_case(&path);
+        // Cases without dice (cube, score) belong to later phases.
+        let Some(dice) = case.dice else { continue };
+        let pos = case
+            .position
+            .to_position()
+            .unwrap_or_else(|e| panic!("{}: convert failed: {e}", case.id));
+        checked_cases += 1;
+
+        let plays = legal_plays(&pos, dice);
+
+        // Invariant: applying any legal play keeps the position valid.
+        for play in &plays {
+            assert_eq!(
+                apply_play(&pos, play).validate(),
+                Ok(()),
+                "{}: applying a legal play produced an invalid position",
+                case.id
+            );
+            checked_plays += 1;
+        }
+
+        // §5.3: no_moves cases return exactly the empty-play marker.
+        if case.no_moves {
+            assert_eq!(
+                plays,
+                vec![Play { moves: Vec::new() }],
+                "{}: expected the empty-play marker",
+                case.id
+            );
+            checked_no_moves += 1;
+            continue;
+        }
+
+        let Some(assertions) = case.expect else {
+            continue;
+        };
+        let is_double = dice[0] == dice[1];
+        let mut sequence_moves: Vec<Move> = Vec::new();
+        for a in &assertions {
+            match a {
+                RawAssertion::Require { kind, die } => match kind.as_str() {
+                    "both_dice" => {
+                        // Doubles: a full four-move play (per the
+                        // doubles-play-both note); otherwise both dice = two
+                        // moves (§5.1).
+                        let expected_len = if is_double { 4 } else { 2 };
+                        for play in &plays {
+                            assert_eq!(
+                                play.moves.len(),
+                                expected_len,
+                                "{}: require both_dice — a maximal play must use both dice",
+                                case.id
+                            );
+                        }
+                        checked_requires += 1;
+                    }
+                    "higher_die" => {
+                        // BLOCKED — question for the orchestrator: case
+                        // `must-play-higher-die`'s position admits a both-dice
+                        // sequence (die 3: 20->17 is open, then 17->13 with
+                        // die 4), so §5.1 forces both dice and its
+                        // require: higher_die contradicts its own position.
+                        // The corpus is the frozen contract — not edited here.
+                        // Skipped pending an orchestrator corpus fix.
+                        if case.id == "must-play-higher-die" {
+                            blocked_higher_die += 1;
+                            continue;
+                        }
+                        let higher = dice[0].max(dice[1]);
+                        assert_eq!(
+                            *die,
+                            Some(higher),
+                            "{}: require die must be the higher die",
+                            case.id
+                        );
+                        for play in &plays {
+                            assert_eq!(
+                                play.moves.len(),
+                                1,
+                                "{}: require higher_die — only the higher die may be played",
+                                case.id
+                            );
+                            assert_eq!(
+                                play.moves[0].die, higher,
+                                "{}: the maximal play must use the higher die",
+                                case.id
+                            );
+                        }
+                        checked_requires += 1;
+                    }
+                    other => panic!("{}: unknown require kind '{other}'", case.id),
+                },
+                // Sequence-derived move: legal within a multi-move play, but
+                // the mover does not hold the source in the case position.
+                // (Other move assertions are checked by the phase-2 test.)
+                RawAssertion::Move {
+                    from,
+                    to,
+                    die,
+                    legal,
+                } if *legal && !mover_holds(&pos, from) => {
+                    sequence_moves.push(Move {
+                        from: to_loc(from),
+                        to: to_loc(to),
+                        die: *die,
+                    });
+                }
+                _ => {}
+            }
+        }
+
+        // Sequence-derived assertions: the move must appear in some legal
+        // play (the phase-2 single-move check cannot see them).
+        for m in &sequence_moves {
+            assert!(
+                plays.iter().any(|p| p.moves.contains(m)),
+                "{}: sequence-derived move {m:?} appears in no legal play",
+                case.id
+            );
+            checked_sequence_moves += 1;
+        }
+
+        // §4.3 / §9 item 8: legal_next_moves coverage. Every canonical play's
+        // first move must be offered (the UI can always start a legal play),
+        // and every offered move must be a legal single move for one of the
+        // rolled dice.
+        let remaining = DiceRemaining::from_roll(dice);
+        let offered = legal_next_moves(&pos, &remaining);
+        for play in &plays {
+            if let Some(&m) = play.moves.first() {
+                assert!(
+                    offered.contains(&m),
+                    "{}: first move of a legal play ({m:?}) is not offered by legal_next_moves",
+                    case.id
+                );
+            }
+        }
+        for m in &offered {
+            assert!(
+                legal_moves(&pos, m.die).contains(m),
+                "{}: offered move {m:?} is not a legal single move",
+                case.id
+            );
+        }
+    }
+
+    println!(
+        "phase 3: {checked_cases} cases with dice; {checked_plays} plays apply-valid; \
+         {checked_requires} require checks; {checked_no_moves} no_moves cases; \
+         {checked_sequence_moves} sequence-derived moves verified by containment; \
+         {blocked_higher_die} higher_die require BLOCKED (must-play-higher-die corpus bug)"
+    );
+    // Counts pinned so silent corpus drift is caught; review, do not just
+    // update the numbers.
+    assert_eq!(checked_no_moves, 2);
+    assert_eq!(checked_sequence_moves, 4);
+    assert_eq!(blocked_higher_die, 1);
 }
