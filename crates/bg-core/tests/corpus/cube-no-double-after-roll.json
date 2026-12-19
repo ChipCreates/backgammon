@@ -1,0 +1,51 @@
+{
+  "id": "cube-no-double-after-roll",
+  "rule": "7",
+  "description": "The dice are already rolled (3-4). White owns the cube at 2 and is to move, but offering a redouble AFTER the roll is illegal \u2014 the cube may only be offered before the roll.",
+  "position": {
+    "points": [
+      -2,
+      0,
+      0,
+      0,
+      0,
+      5,
+      0,
+      3,
+      0,
+      0,
+      0,
+      -5,
+      5,
+      0,
+      0,
+      0,
+      -3,
+      0,
+      -5,
+      0,
+      0,
+      0,
+      0,
+      2
+    ],
+    "bar_white": 0,
+    "bar_black": 0,
+    "off_white": 0,
+    "off_black": 0,
+    "cube": 2,
+    "cube_owner": "white",
+    "to_move": "white"
+  },
+  "dice": [
+    3,
+    4
+  ],
+  "expect": {
+    "kind": "cube",
+    "action": "redouble",
+    "allowed": false,
+    "after_roll": true
+  },
+  "note": "DERIVATION. White owns a cube at 2 and is to move, so any offer is a redouble (owner-only, S7). BEFORE the roll, redoubling 2->4 would be LEGAL (white is the owner and 2 < 64). But the non-null dice [3, 4] signal that the dice are already rolled this turn; S7 pins the double as offered ONLY before the roll ('at the start of his own turn and before he has rolled the dice', bkgm.com rules). Doubling after seeing the roll is a house-rule variant, not this spec's rule, so allowed = False. The `after_roll: true` flag marks the rolled state; the validator requires it to accompany allowed=false and a non-null dice. Contrast cube-first-double and cube-redouble-only-owner, which carry dice=null (offer window open)."
+}
