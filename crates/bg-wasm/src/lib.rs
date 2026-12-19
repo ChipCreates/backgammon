@@ -1,9 +1,27 @@
 //! # bg-wasm
 //!
 //! Thin wasm-bindgen facade over [`bg_core`]. Contains no game logic — only
-//! the plumbing needed to run the exact same engine code in the browser and
-//! prove the wasm path works end to end (single-execution-path smoke test).
+//! boundary plumbing: DTOs, the game/match facade, canonical serialization,
+//! and the save/load operation log (implementation-plan Phase 6).
+//!
+//! Modules:
+//! - [`dto`]: serde boundary shapes (ADR 0011 — `bg-wasm` may use
+//!   `serde_json`; `bg-core` stays serde-free).
+//! - [`game`]: the `Game`/`Match` facade (plain Rust, testable natively),
+//!   the panic-mapping policy, and save/load via seed + operation-log replay.
+//! - [`bind`]: the `wasm_bindgen` wrappers over [`game`]; the only module
+//!   that touches `JsValue`.
+//!
+//! The `prng_values` smoke surface is unchanged (the web app and the Tauri
+//! parity test consume it): it takes a u64 seed (BigInt in JS). The game
+//! surface added in Phase 6 takes seeds as DECIMAL STRINGS instead — the two
+//! surfaces are deliberately separate; the game surface is the one save
+//! files and the frontend store depend on.
 #![forbid(unsafe_code)]
+
+pub mod bind;
+pub mod dto;
+pub mod game;
 
 use wasm_bindgen::prelude::*;
 
