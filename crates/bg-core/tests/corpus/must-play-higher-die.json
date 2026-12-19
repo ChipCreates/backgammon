@@ -1,33 +1,33 @@
 {
   "id": "must-play-higher-die",
   "rule": "5.2",
-  "description": "Black 2 on 7 blocks die 3; only die 4 (10->6) is playable, so the higher die must be played.",
+  "description": "Dice 3,4: both dice are individually playable (24->21, 24->20), but no play can use both \u2014 17 is blocked by 2 black and the checker on 1 cannot move. S5.2 forces the higher die: only 24->20 is played.",
   "position": {
     "points": [
-      0,
-      0,
+      14,
       -13,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
       0,
       0,
       0,
       -2,
       0,
       0,
-      1,
       0,
       0,
       0,
       0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      14,
-      0,
-      0,
-      0,
-      0
+      1
     ],
     "bar_white": 0,
     "bar_black": 0,
@@ -50,20 +50,21 @@
       },
       {
         "move": {
-          "from": 10,
-          "to": 7,
+          "from": 24,
+          "to": 21,
           "die": 3
         },
-        "legal": false
+        "legal": true
       },
       {
         "move": {
-          "from": 10,
-          "to": 6,
+          "from": 24,
+          "to": 20,
           "die": 4
         },
         "legal": true
       }
     ]
-  }
+  },
+  "note": "Dice 3,4. White: one checker on 24, fourteen on 1. Black: two on 17, thirteen on 2. Die 3 is individually playable (24->21, 21 empty); die 4 likewise (24->20, 20 empty). No play can use both dice: after 24->21 the die-4 move 21->17 is blocked by black's two on 17; after 24->20 the die-3 move 20->17 is blocked likewise; the checker on 1 cannot move (die 3/4 from point 1 would leave the board, and bear-off is unavailable because not all 15 checkers are in the home board, S6). rules.md S5.2: when no play can use both dice and both dice are individually playable, the player must play the higher die \u2014 the only legal play is 24->20 (die 4)."
 }

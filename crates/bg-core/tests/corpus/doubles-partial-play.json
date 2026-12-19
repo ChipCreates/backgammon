@@ -1,22 +1,11 @@
 {
   "id": "doubles-partial-play",
   "rule": "5.2",
-  "description": "Doubles 3,3 with partial play: only 24->21 and 13->10 are legal; 21->18 and 10->7 are blocked by 2 black each, so 2 of 4 moves is maximal.",
+  "description": "Doubles 3,3 with partial play: 24->21 and 13->10 are legal (landing on own checkers, S3.3); 21->18 and 10->7 are blocked by 2 black each; the checker on 2 cannot move. After the two legal moves nothing else is legal, so 2 of 4 moves is maximal.",
   "position": {
     "points": [
       -11,
-      0,
-      0,
-      0,
-      0,
-      0,
-      -2,
-      0,
-      0,
-      0,
-      0,
-      0,
-      14,
+      11,
       0,
       0,
       0,
@@ -24,7 +13,18 @@
       -2,
       0,
       0,
+      1,
       0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      -2,
+      0,
+      0,
+      1,
       0,
       0,
       1
@@ -78,5 +78,5 @@
       }
     ]
   },
-  "note": "Doubles 3,3, partial play. 24->21 and 13->10 are legal (destinations empty); 21->18 and 10->7 are each blocked by 2 black checkers. After those two moves no further move is legal, so the maximal play uses 2 of the 4 moves. rules.md S5.2: on doubles the player must play as many of the four moves as legally possible."
+  "note": "Doubles 3,3, partial play. The only legal die-3 moves from this position are 13->10 and 24->21: both destinations hold white checkers, which never block (S3.3). 21->18 and 10->7 are each blocked by 2 black checkers; the checker on 2 cannot move (die 3 from point 2 would leave the board, and bear-off is unavailable because not all 15 checkers are in the home board, S6). After 13->10 and 24->21 no further move is legal, so the maximal play uses 2 of the 4 moves. rules.md S5.2: on doubles the player must play as many of the four moves as legally possible."
 }
