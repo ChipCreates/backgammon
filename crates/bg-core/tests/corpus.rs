@@ -545,7 +545,6 @@ fn play_generation_matches_corpus_cases() {
     let mut checked_requires = 0;
     let mut checked_no_moves = 0;
     let mut checked_sequence_moves = 0;
-    let mut blocked_higher_die = 0;
 
     for path in corpus_files() {
         let case = load_case(&path);
@@ -606,17 +605,6 @@ fn play_generation_matches_corpus_cases() {
                         checked_requires += 1;
                     }
                     "higher_die" => {
-                        // BLOCKED — question for the orchestrator: case
-                        // `must-play-higher-die`'s position admits a both-dice
-                        // sequence (die 3: 20->17 is open, then 17->13 with
-                        // die 4), so §5.1 forces both dice and its
-                        // require: higher_die contradicts its own position.
-                        // The corpus is the frozen contract — not edited here.
-                        // Skipped pending an orchestrator corpus fix.
-                        if case.id == "must-play-higher-die" {
-                            blocked_higher_die += 1;
-                            continue;
-                        }
                         let higher = dice[0].max(dice[1]);
                         assert_eq!(
                             *die,
@@ -698,12 +686,10 @@ fn play_generation_matches_corpus_cases() {
     println!(
         "phase 3: {checked_cases} cases with dice; {checked_plays} plays apply-valid; \
          {checked_requires} require checks; {checked_no_moves} no_moves cases; \
-         {checked_sequence_moves} sequence-derived moves verified by containment; \
-         {blocked_higher_die} higher_die require BLOCKED (must-play-higher-die corpus bug)"
+         {checked_sequence_moves} sequence-derived moves verified by containment"
     );
     // Counts pinned so silent corpus drift is caught; review, do not just
     // update the numbers.
     assert_eq!(checked_no_moves, 2);
     assert_eq!(checked_sequence_moves, 4);
-    assert_eq!(blocked_higher_die, 1);
 }
