@@ -9,4 +9,7 @@
 //! - Gameplay randomness uses [`rng`], never `rand`'s default algorithms.
 #![forbid(unsafe_code)]
 
+pub mod player;
 pub mod rng;
+
+pub use player::Player;
