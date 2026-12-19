@@ -9,14 +9,18 @@ user's texture pack in Blender/Cycles and rendered in Three.js, wrapped in the
 ## Screenshots
 
 All captures are from the final app running the real Blender/Three.js scene
-(.work/ audit shots copied to `docs/screenshots/`; headless Chromium, so the
-slow software GL is not visible in stills):
+(and the real wasm game). The headless Chromium on this GPU-less build machine
+reports **Software WebGL fallback**; on a GPU-backed browser the same capture
+points show **GPU acceleration** and full quality. Stills do not show the
+software raster's low frame rate.
 
 | | |
 |---|---|
-| ![Desktop table](docs/screenshots/desktop-table.png) Desktop table (1440×1024) | ![Desktop lobby](docs/screenshots/desktop-lobby.png) Desktop lobby |
-| ![Phone table](docs/screenshots/phone-table.png) Phone table (390×884) | ![Desktop match over](docs/screenshots/desktop-match-over.png) Match-over overlay |
-| ![Tablet table](docs/screenshots/tablet-table.png) Tablet table (1024×768) | ![Phone lobby](docs/screenshots/phone-lobby.png) Phone lobby |
+| ![Desktop table](docs/screenshots/desktop-table.png) Desktop table (1440×1024) | ![Desktop lobby with Local tables](docs/screenshots/desktop-lobby.png) Lobby setup, named players and Local tables |
+| ![Local profiles](docs/screenshots/desktop-profiles.png) Local profiles and named computer opponents | ![Terminate confirmation](docs/screenshots/desktop-lobby-terminate.png) Terminate confirmation from the table list |
+| ![Desktop settings with hardware detection](docs/screenshots/desktop-settings.png) Settings with detected hardware | ![Desktop match over](docs/screenshots/desktop-match-over.png) Match-over overlay |
+| ![Phone table](docs/screenshots/phone-table.png) Phone table (390×884) | ![Phone lobby](docs/screenshots/phone-lobby.png) Phone lobby |
+| ![Phone profiles](docs/screenshots/phone-profiles.png) Phone profiles | ![Tablet table](docs/screenshots/tablet-table.png) Tablet table (1024×768) |
 
 The Cycles beauty render used as the Lobby/Settings hero is
 [`app/public/3d/preview_table.webp`](app/public/3d/preview_table.webp)
@@ -30,11 +34,15 @@ The Cycles beauty render used as the Lobby/Settings hero is
   UVs, PBR texture derivatives, Cycles AO/lightmap bakes and the beauty render.
 - HUD: adapted from the Stitch "Tavla 3D" designs in `assets/designs/`,
   desktop / tablet / phone layouts, self-hosted fonts and icons.
+- Platform: a shared WebGL2 hardware probe (`app/src/platform/hardware.ts`)
+  classifies GPU vs software rendering and drives scene quality; local profiles,
+  named computer opponents and up to 8 saved tables live on this device.
 
 The current build is an offline local table: two players share one device, or
-you play white against a clearly-labelled casual local computer. There are no
-accounts, online tables, ELO ratings or Crawford rule; the engine rules and the
-UI copy do not claim otherwise.
+you play white against a clearly-labelled casual local computer with a name you
+choose. Local profiles are labels on this device — there are no accounts,
+online tables, ELO ratings or Crawford rule; the engine rules and the UI copy
+do not claim otherwise.
 
 ## Quick start (web)
 
@@ -55,9 +63,11 @@ Open <http://127.0.0.1:5174>.
 
 Useful URLs during review:
 
-- `#/lobby` — start screen (default)
-- `#/table` — the live table (auto-starts a clean match when no session exists)
-- `#/settings` — table settings
+- `#/lobby` — start screen, Local tables list and the profile/opponent setup
+- `#/table` — the live table (opens the active/most recent saved table, or
+  starts a fresh one when none exists)
+- `#/profiles` — manage local players and name computer opponents
+- `#/settings` — table settings, including the detected graphics hardware
 - `?seed=20261219&match=7#/table` — deterministic match for testing/replays
   (the seed is a decimal `u64`; the opening for seed `20261219` is white 6–3)
 
@@ -70,17 +80,75 @@ is stored in the save, and normal play without the query param is unaffected.
 bear-off and bar-entry UI paths can be verified quickly; they are also what the
 E2E script uses.
 
-Routing details: `#/table` with `?seed=` always starts a fresh deterministic
-match; `#/table` without a seed auto-resumes a valid saved match, otherwise
-starts fresh. Match lengths are 3/5/7/11 (query `match=` accepts 1 too). Seed
-for game N is `splitmix64(base, N)`, so "Next game" stays deterministic.
-State is kept in `localStorage` under `tavla3d.save.v1` and
-`tavla3d.settings.v1`; autosave runs after every action. The undo stack is
-in-memory only (it is not restored after a reload, by design). Sound is enabled
-by default but Web Audio only starts after the first user gesture. The casual
-computer plays black, uses `legal_plays` with a deterministic pip/blot
-heuristic, never offers a double and answers doubles with a simple pip-count
-rule; it is not the planned strong AI.
+### Hardware detection and GPU use
+
+On every page load the app runs a shared, cached WebGL2 hardware probe
+(`app/src/platform/hardware.ts`) before the scene creates its renderer. It
+requests a high-performance context, reads the unmasked GPU renderer/vendor
+when the browser exposes it, and releases its throwaway context. The result
+drives both the 3D quality mode and the visible hardware status:
+
+- **GPU detected** (NVIDIA/AMD/Intel Arc/Apple M-series = high tier; other
+  hardware = balanced): the scene requests `powerPreference: 'high-performance'`
+  (so dual-GPU machines pick the discrete GPU), uses DPR cap 2, a 2048 shadow
+  map, animated legal-move highlights and orbit inertia, with full PBR
+  effects. This is the normal path in a hardware-accelerated browser.
+- **Software fallback** (SwiftShader, llvmpipe, Microsoft Basic Render Driver,
+  etc.): same WebGL2 scene, but reduced quality — DPR cap 1.25 (wide) / 1.5
+  (narrow/coarse), 1024 shadow map, static highlights, no orbit inertia, and
+  on-demand rendering with a cached shadow map.
+- **No WebGL2**: the 3D table cannot start; the rest of the app still works.
+
+The live probe is reconciled with the actual renderer string after context
+creation, so a software real context always degrades to the fallback. The
+Lobby badge and Settings → Graphics & lighting show the mode and renderer.
+There is no fake "force GPU" switch, and WebGPU is not used for rendering
+(the scene is WebGL2 on the detected GPU). On this GPU-less build machine the
+app truthfully reports SwiftShader/software; the hardware branch was verified
+with unit tests plus a spoofed-renderer harness, not with a physical GPU (real
+GPU FPS remains unmeasured).
+
+### Profiles, names and Local tables
+
+- **Local profiles** (`#/profiles`): add, rename, delete and "Play as" local
+  players. Defaults are Elena V. (active) and Marcus K. The active profile is
+  the white (ivory) player and is shown in the header chip. Names are trimmed,
+  whitespace-collapsed, 1–24 characters, unique within their list (case-
+  insensitive), and up to 8 profiles are stored.
+- **Computer opponents**: add, rename, delete and set a default named opponent
+  (default "Computer"), up to 8. The Lobby "Computer opponent" select and the
+  Manage opponents link use this list. The chosen name appears on the player
+  card, in move history, cube/status copy and game-over text; the casual-bot tag
+  stays so it is never mistaken for a person. The bot still plays black.
+- **Hotseat Player 2**: pick any other local profile or "Guest".
+- Names are captured into a table when it starts. Renaming a profile/opponent
+  changes future tables and the header/profile UI; existing tables keep the
+  names they began with (shown in each table row and in the "How names work"
+  note on the Profiles screen). This keeps a table record self-contained.
+- **Local tables**: every started match is a table, autosaved after every
+  action; up to **8** tables are kept in `localStorage` under
+  `tavla3d.tables.v1`. The Lobby list shows captured names, mode, target,
+  score, game number, phase/turn and relative save age. **Open table** restores
+  the exact saved state; **Terminate** opens an accessible confirmation dialog
+  (Cancel keeps it; Terminate removes only that table and closes the live
+  session if it was the active one). Starting a table at the 8-table limit is
+  blocked with a clear notice until one is terminated; `#/table` with no live
+  session opens the saved active/most-recent table, or starts fresh if none
+  exist. A full page reload of the Lobby keeps all tables; opening one restores
+  its exact pips, dice remaining, cube, turn and match score.
+- **Storage**: `tavla3d.profiles.v1`, `tavla3d.tables.v1`,
+  `tavla3d.settings.v1`. The legacy single-save key `tavla3d.save.v1` is read
+  once and migrated into a Local table, then removed. A fully corrupt profiles,
+  tables or legacy payload is discarded with a visible notice and never crashes
+  the app; in a partly unreadable tables store, valid records are kept and the
+  damaged ones are dropped with a notice.
+  Undo stays in-memory only (not restored after a reload) by design. Sound is
+  enabled by default but Web Audio only starts after the first user gesture.
+- The casual computer plays black, uses `legal_plays` with a deterministic
+  pip/blot heuristic, never offers a double and answers doubles with a simple
+  pip-count rule; it is not the planned strong AI. Match lengths are 3/5/7/11
+  (query `match=` accepts 1 too). Seed for game N is `splitmix64(base, N)`, so
+  "Next game" stays deterministic.
 
 To preview the production bundle:
 
@@ -108,7 +176,14 @@ in-progress games persist locally.
   wins. Next game / next match flows.
 - Undo restores exact `(position, dice remaining, cube, turn, match score)`
   state; it is bounded and covers roll/move/pass/cube/game end.
-- Autosave + resume from the Lobby; corrupt saves are discarded gracefully.
+- Local profiles and named computer opponents (defaults: Elena V., Marcus K.,
+  Computer); up to 8 profiles, 8 opponents and 8 tables per device.
+- Multi-table autosave/resume from the Lobby table list, with an accessible
+  Terminate confirmation for any table (closing the live session when needed);
+  legacy single saves migrate automatically; corrupt data is discarded with a
+  notice and partly corrupt table lists keep their valid records.
+- Hardware-detected graphics quality: GPU path uses the GPU with full quality;
+  software WebGL falls back to reduced effects; both are surfaced in the UI.
 - Optional casual local computer: deterministic heuristic play using
   `legal_plays`; it is not the planned neural AI. Two-player hotseat is the
   default.
@@ -177,37 +252,62 @@ npm test
 npm run build
 npm run webgl-smoke                  # existing offscreen WebGL baseline
 # With a dev server running on :5174 (npm run dev -- --host 127.0.0.1 --port 5174):
-npm run ui-audit                     # screenshots + console/overflow audit at 3 viewports
-npm run ui-flow                      # real-wasm gameplay E2E (undo/resume/cube/match/corrupt save/bot)
+npm run ui-audit                     # screenshots + console/overflow/hardware audit at 3 viewports
+npm run ui-flow                      # core real-wasm gameplay E2E (undo/resume/cube/match/corrupt save/bot)
+npm run ui-followup                  # hardware display, profiles, named opponents, multi-table + terminate, migration, corrupt stores
 ```
 
 In this sandbox, the default cache/temp under `/home/user` is read-only, so
 run browser/Blender commands with `TMPDIR=.work/tmp` (and
 `npm_config_cache=.work/npm-cache` for npm installs). `app/scripts/ui-audit.mjs`
-captures Lobby/Table/Settings at 1440×1024, 1024×768 and 390×884 into
-`.work/shots/`, records console/page/request errors and exercises the
-accessible move path. `app/scripts/ui-flow.mjs` drives the real game through
-the DOM "Moves" panel with reduced motion: opening roll/move/undo, save/resume,
-cube offer/accept/undo/decline, a full 7-point match, keyboard bear-off,
-corrupt-save recovery and a casual-bot reply.
+captures Lobby/Table/Settings/Profiles at 1440×1024, 1024×768 and 390×884 into
+`.work/shots/`, records console/page/request errors, checks for horizontal
+overflow and reads the hardware attributes/status. `app/scripts/ui-flow.mjs`
+drives the real game through the DOM "Moves" panel with reduced motion: opening
+roll/move/undo, save/resume via Local tables, cube offer/accept/undo/decline, a
+full 7-point match, keyboard bear-off, corrupt-legacy-save recovery and a
+casual-bot reply. `app/scripts/ui-followup.mjs` covers the follow-up features:
+hardware consistency, profile/opponent CRUD + validation, named human/computer
+names at the table and in history, hotseat Guest/other-profile selection,
+multi-table reload + open/restore + terminate cancel/confirm for non-active and
+active tables, legacy save migration, and corrupt tables/profiles stores.
 
-Final verification evidence from the completed build:
+Final verification evidence from the completed follow-up build:
 
-- `npx tsc --noEmit`: pass · `npm run lint`: pass · `npm test`: **7 files, 110
-  tests pass** · `npm run build`: pass (one >500 kB JS chunk warning; 1.05 MB
-  minified / 284 kB gzip) · `npm run webgl-smoke`: mean diff 0 / max 0.
+- `npx tsc --noEmit`: pass · `npm run lint` (whole app): pass · `npm test`:
+  **10 files, 214 tests pass** (59 hardware, 56 scene, 19 profiles, 21 tables,
+  24 controller, 30 UI helpers, 5 bridge/wasm-parity) · `npm run build`: pass
+  (one >500 kB JS chunk warning; 1.10 MB minified / 297 kB gzip) ·
+  `npm run webgl-smoke`: mean diff 0 / max 0.
 - `npm run ui-audit`: PASS at 1440×1024, 1024×768, 390×884 on both the dev
-  server and the production `vite preview` build — no page/console/request
-  errors, no horizontal overflow, `boardReady=true`, board asset requests all
-  200.
+  server and the production `vite preview` build — Lobby/Table/Settings/
+  Profiles captured, no page/console/request errors, no horizontal overflow,
+  `boardReady=true`, hardware attributes present (`software/low/software` and
+  the SwiftShader renderer on this machine), Settings "Software fallback".
 - `npm run ui-flow`: PASS on dev and production preview — normal flow,
-  undo/resume, cube accept/decline/undo, 7-point match (7–0) + New match,
-  keyboard `B` bear-off, corrupt-save notice, casual bot reply.
-- Rust: `cargo fmt --check` pass, `cargo clippy --all-targets -- -D warnings`
-  pass, `cargo test --workspace` pass (76 + 5 + 5 + 3 + 21 tests across the
-  affected suites; the pre-existing suites were untouched).
+  undo/resume via Local tables, cube accept/decline/undo, 7-point match (7–0) +
+  New match, keyboard `B` bear-off, corrupt-legacy-save notice, casual bot
+  reply.
+- `npm run ui-followup`: PASS on dev and production preview — hardware display
+  consistency, profiles/opponents CRUD + validation + delete/cancel +
+  active/default fallback, named human/computer names in player cards and
+  history (Sam vs Rita), Guest + another-profile hotseat, multi-table reload /
+  open-restore / terminate cancel+confirm for non-active and active tables,
+  legacy-save migration, corrupt tables/profiles stores, and starting a match
+  after discarding corrupt data. Capacity 8 was additionally exercised (blocked
+  with notice, terminate frees a slot, start works) and a real pre-follow-up
+  `tavla3d.save.v1` fixture migrated/restored.
+- Hardware-specific evidence (three-scene): 59 classifier/probe tests; headless
+  SwiftShader reports software with 1024 shadow map and idle 0 renders; a
+  spoofed NVIDIA RTX 3080 renderer string produced `hardware/high/quality =
+  hardware`, DPR 2, 2048 shadow map, orbit inertia on and 30 checkers. Real
+  physical-GPU verification/frame rate is **not** available in this
+  GPU-less sandbox.
+- Rust (unchanged by this follow-up): `cargo fmt --check` pass,
+  `cargo clippy --all-targets -- -D warnings` pass, `cargo test --workspace`
+  pass (76 + 5 + 5 + 3 + 21 tests; pre-existing suites untouched).
 - Corpus validator: 37 cases pass. Original asset manifest/budget: 2,286,776
-  bytes of 3,145,728 pass (the new 3D payload lives under `app/public/3d/`, not
+  bytes of 3,145,728 pass (the 3D payload lives under `app/public/3d/`, not
   `assets/build/`).
 - Blender `validate_assets.py`: 224 checks, 0 warnings, 0 failures. Khronos
   glTF validator on the final GLBs: 0 errors / 0 warnings (only expected
@@ -216,13 +316,14 @@ Final verification evidence from the completed build:
   textures, 4.0 MB HDR lightmap, 0.58 MB AO, 0.67 MB GLBs).
 
 Note on headless performance: Chromium here uses software WebGL
-(SwiftShader), where the full PBR table measured roughly 1–2 fps and CSS
-overlays could take a few seconds to finish animating. That is a property of
-the software rasterizer; hardware-accelerated frame rate could not be measured
-in this environment (no usable GPU driver). The scene keeps geometry small
-(board + pieces < 22k triangles; checker clones share geometry) and the audit
-disables finite animations for deterministic screenshots; the flow checks use
-reduced motion.
+(SwiftShader). The scene now detects that, requests the high-performance
+context for GPU browsers, and switches to the software quality path here (DPR
+1.25/1.5, 1024 shadow map, static highlights, no orbit inertia). Idle rendering
+was measured at **0 renders over 4–5 s** after the on-demand-render pass; while
+actively drawing, software interaction is still slow (roughly 350–700 ms per
+rendered frame in this environment), and hardware-accelerated frame rate could
+not be measured (no usable GPU driver). The audit disables finite animations
+for deterministic screenshots; the E2E scripts use reduced motion.
 
 Rust and wasm layering rules live in `.rules`; the 3D work is a frontend/asset
 layer and does not change `bg-core`, `bg-wasm`, or the rule corpus.
@@ -231,10 +332,12 @@ layer and does not change `bg-core`, `bg-wasm`, or the rule corpus.
 
 ```
 crates/                 Rust engine, wasm facade, CLI (rules + parity)
-app/src/game/           wasm controller, undo/save/resume, bot, pips, notation
-app/src/ui/             React screens + HUD components
+app/src/game/           wasm controller, profiles/opponents, multi-table store, bot, notation
+app/src/ui/             Lobby/Table/Profiles/Settings screens + HUD components
 app/src/three/          Three.js table scene, manifest/layout/picking/selection
+app/src/platform/       PlatformBridge + shared WebGL2 hardware probe
 app/src/styles/         design tokens + responsive HUD CSS
+app/scripts/            ui-audit, ui-flow, ui-followup, webgl-smoke harnesses
 app/public/3d/          runtime 3D models, bakes, textures, manifest, preview
 tools/blender/          reproducible Blender build + texture derivation
 assets/raw, assets/build user's original textures + normalized WebP assets
@@ -255,6 +358,29 @@ docs/                   rules, architecture, ADRs, 3D art direction/pipeline
   column remains `TODO`; nothing was renamed in the original asset pipeline.
 - **Local bot:** optional, casual, not the planned AI. See `docs/3d-assets.md`
   or the UI code for the label.
+- **Hardware/GPU decision:** detection and quality tiers are defined in
+  `docs/tables-profiles-hardware.md` §1 and implemented in
+  `app/src/platform/hardware.ts` + `app/src/three/`. The game renders with
+  WebGL2 and requests a high-performance context (the browser's GPU path); it
+  does not use WebGPU and cannot force a GPU where the browser only offers
+  software WebGL. The hardware branch was unit-tested and spoof-exercised with
+  an NVIDIA RTX string; **real-GPU performance is unmeasured here** (no usable
+  GPU driver). Hardware quality = DPR 2, 2048 shadows, animated pulse, orbit
+  inertia; software = DPR 1.25/1.5, 1024 shadows, static pulse, no inertia, on-
+  demand rendering.
+- **Profiles/opponents:** local labels only, no accounts, stats, ELO or network.
+  Defaults preserve the Stitch personas (Elena V. active, Marcus K. second
+  player, Computer opponent). Names are captured into a table at start; renames
+  apply to future tables/header, not to existing tables. Limits: 8 profiles,
+  8 opponents, 8 tables (implementation limits, surfaced in the UI).
+- **Tables/termination:** every started match is a table in `tavla3d.tables.v1`;
+  Terminate from the Lobby list deletes that table's saved match/game progress
+  after a confirmation and closes the live session if it was active. It does not
+  add an in-table destructive action. `#/table` with no live session opens the
+  active/most-recent saved table or starts fresh; `?seed=` starts a fresh
+  deterministic table. The old `tavla3d.save.v1` is migrated once into a table.
 - **Kinds of evidence:** see the final task report for screenshots, console
-  audit output and glTF validation. Visual quality claims are based on renders
-  and screenshots inspected during the build, not on the source alone.
+  audit output, glTF validation and E2E scripts. Visual quality and hardware
+  claims are based on artifacts inspected/measured during the build; real-GPU
+  FPS and physical-GPU hardware-path verification were not possible in this
+  environment. The `?fixture=` URLs remain labelled QA seams.
