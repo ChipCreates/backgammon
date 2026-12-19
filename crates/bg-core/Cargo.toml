@@ -1,0 +1,13 @@
+[package]
+name = "bg-core"
+description = "Pure-Rust backgammon engine core. No wasm-bindgen, no three.js, no UI deps."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+# Intentionally empty: bg-core is pure Rust with zero third-party dependencies.
+# This is enforced in CI via `cargo tree -p bg-core`.
+[dependencies]
