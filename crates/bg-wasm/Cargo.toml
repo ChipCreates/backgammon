@@ -1,0 +1,16 @@
+[package]
+name = "bg-wasm"
+description = "Thin wasm-bindgen facade over bg-core. No game logic lives here."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[lints]
+workspace = true
+
+[dependencies]
+wasm-bindgen.workspace = true
+bg-core.workspace = true
