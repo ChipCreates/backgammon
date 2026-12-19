@@ -16,16 +16,19 @@
 //! appear in some legal play), and [`bg_core::legal_next_moves`] coverage
 //! (§4.3 + §9 item 8).
 //!
-//! Expectation kinds phase 3 does not consume (`cube`, `cube_decline`,
-//! `score`, `opening`) are IGNORED by the loader, not reinterpreted; cube
-//! legality, scoring, and the opening roll land in later phases.
+//! Phase 4 verifies the remaining expectation kinds: `cube` (ownership, cap,
+//! and the before-the-roll window — §7), `cube_decline` (decline scores at
+//! the pre-double value — §7), `score` (finished winner, multiplier, cube
+//! points — §8), and `opening` (higher roller goes first and plays both dice
+//! — §9).
 
 use std::fs;
 use std::path::PathBuf;
 
 use bg_core::{
-    apply_play, legal_moves, legal_next_moves, legal_plays, Cube, DiceRemaining, Location, Move,
-    Play, Player, Position,
+    apply_play, double_allowed, finished_winner, game_points, legal_moves, legal_next_moves,
+    legal_plays, multiplier, resolve_opening, Cube, DiceRemaining, Game, GameResult, Location,
+    Move, OpeningRoll, Phase, Play, Player, Position,
 };
 
 /// Loader-local mirror of a corpus `position` block. Deliberately NOT a
@@ -78,6 +81,31 @@ enum RawAssertion {
     },
 }
 
+/// Loader-local mirror of the expectation kinds phases 1-3 do not consume:
+/// cube legality, cube decline, scoring, and the opening roll (§7-§9).
+#[derive(Debug)]
+enum RawSpecial {
+    Cube {
+        #[allow(dead_code)]
+        action: String,
+        allowed: bool,
+        after_roll: bool,
+    },
+    CubeDecline {
+        offerer: String,
+        wins_at_cube: i64,
+    },
+    Score {
+        winner: String,
+        multiplier: i64,
+        cube: i64,
+    },
+    Opening {
+        first: String,
+        dice: [u8; 2],
+    },
+}
+
 /// Loader-local mirror of a corpus case.
 struct RawCase {
     id: String,
@@ -88,10 +116,20 @@ struct RawCase {
     /// The rolled dice. Present for assertion / no_moves / cube-after-roll /
     /// opening cases; absent for cube and score cases.
     dice: Option<[u8; 2]>,
+    expect: RawExpect,
+}
+
+/// Loader-local mirror of a corpus `expect` block. Exactly one of the three
+/// fields carries the expectation for the case's `expect.kind`.
+#[derive(Debug)]
+struct RawExpect {
     /// `Some` only when `expect.kind == "assertions"`.
-    expect: Option<Vec<RawAssertion>>,
+    assertions: Option<Vec<RawAssertion>>,
     /// True when `expect.kind == "no_moves"` (§5.3).
     no_moves: bool,
+    /// `Some` for the `cube`, `cube_decline`, `score`, and `opening` kinds
+    /// (phase 4).
+    special: Option<RawSpecial>,
 }
 
 fn corpus_dir() -> PathBuf {
@@ -268,12 +306,15 @@ fn parse_assertion(a: &serde_json::Value) -> Result<RawAssertion, String> {
     Err("assertion has none of 'require', 'move', 'hit', 'bear_off'".to_string())
 }
 
-/// `expect` block: `(assertions, no_moves)`. `assertions` is `Some` only for
-/// `kind == "assertions"`; `no_moves` is true for `kind == "no_moves"`.
-/// Every other kind is ignored by this phase (not reinterpreted).
-fn parse_expect(v: &serde_json::Value) -> Result<(Option<Vec<RawAssertion>>, bool), String> {
+/// `expect` block -> [`RawExpect`]. Each kind fills exactly one field; an
+/// unknown kind fills none (ignored, not reinterpreted).
+fn parse_expect(v: &serde_json::Value) -> Result<RawExpect, String> {
     let Some(expect) = v.get("expect") else {
-        return Ok((None, false));
+        return Ok(RawExpect {
+            assertions: None,
+            no_moves: false,
+            special: None,
+        });
     };
     let kind = expect.get("kind").and_then(|x| x.as_str()).unwrap_or("");
     match kind {
@@ -286,10 +327,85 @@ fn parse_expect(v: &serde_json::Value) -> Result<(Option<Vec<RawAssertion>>, boo
             for a in assertions {
                 out.push(parse_assertion(a)?);
             }
-            Ok((Some(out), false))
+            Ok(RawExpect {
+                assertions: Some(out),
+                no_moves: false,
+                special: None,
+            })
         }
-        "no_moves" => Ok((None, true)),
-        _ => Ok((None, false)),
+        "no_moves" => Ok(RawExpect {
+            assertions: None,
+            no_moves: true,
+            special: None,
+        }),
+        "cube" => Ok(RawExpect {
+            assertions: None,
+            no_moves: false,
+            special: Some(RawSpecial::Cube {
+                action: as_str(expect, "action")?,
+                allowed: expect
+                    .get("allowed")
+                    .and_then(|x| x.as_bool())
+                    .ok_or_else(|| "'cube' expect missing bool 'allowed'".to_string())?,
+                after_roll: expect
+                    .get("after_roll")
+                    .and_then(|x| x.as_bool())
+                    .unwrap_or(false),
+            }),
+        }),
+        "cube_decline" => Ok(RawExpect {
+            assertions: None,
+            no_moves: false,
+            special: Some(RawSpecial::CubeDecline {
+                offerer: as_str(expect, "offerer")?,
+                wins_at_cube: as_i64(expect, "wins_at_cube")?,
+            }),
+        }),
+        "score" => Ok(RawExpect {
+            assertions: None,
+            no_moves: false,
+            special: Some(RawSpecial::Score {
+                winner: as_str(expect, "winner")?,
+                multiplier: as_i64(expect, "multiplier")?,
+                cube: as_i64(expect, "cube")?,
+            }),
+        }),
+        "opening" => {
+            let arr = expect
+                .get("dice")
+                .and_then(|x| x.as_array())
+                .ok_or_else(|| "'opening' expect missing 'dice' array".to_string())?;
+            if arr.len() != 2 {
+                return Err(format!(
+                    "'opening.dice' has {} entries, expected 2",
+                    arr.len()
+                ));
+            }
+            Ok(RawExpect {
+                assertions: None,
+                no_moves: false,
+                special: Some(RawSpecial::Opening {
+                    first: as_str(expect, "first")?,
+                    dice: [
+                        parse_die(&arr[0], "opening.dice[0]")?,
+                        parse_die(&arr[1], "opening.dice[1]")?,
+                    ],
+                }),
+            })
+        }
+        _ => Ok(RawExpect {
+            assertions: None,
+            no_moves: false,
+            special: None,
+        }),
+    }
+}
+
+fn parse_player(s: &str) -> Result<Player, String> {
+    match s {
+        "white" => Ok(Player::White),
+        "black" => Ok(Player::Black),
+        other => Err(format!("'{other}' is not white/black")),
     }
 }
 
@@ -312,14 +428,13 @@ fn parse_case(v: &serde_json::Value) -> Result<RawCase, String> {
             ])
         }
     };
-    let (expect, no_moves) = parse_expect(v)?;
+    let expect = parse_expect(v)?;
     Ok(RawCase {
         id: as_str(v, "id")?,
         rule: as_str(v, "rule")?,
         position: parse_position(position)?,
         dice,
         expect,
-        no_moves,
     })
 }
 
@@ -434,7 +549,7 @@ fn single_move_legality_matches_corpus_assertions() {
 
     for path in corpus_files() {
         let case = load_case(&path);
-        let Some(assertions) = case.expect else {
+        let Some(assertions) = case.expect.assertions else {
             continue;
         };
         let pos = case
@@ -570,7 +685,7 @@ fn play_generation_matches_corpus_cases() {
         }
 
         // §5.3: no_moves cases return exactly the empty-play marker.
-        if case.no_moves {
+        if case.expect.no_moves {
             assert_eq!(
                 plays,
                 vec![Play { moves: Vec::new() }],
@@ -581,7 +696,7 @@ fn play_generation_matches_corpus_cases() {
             continue;
         }
 
-        let Some(assertions) = case.expect else {
+        let Some(assertions) = case.expect.assertions else {
             continue;
         };
         let is_double = dice[0] == dice[1];
@@ -692,4 +807,163 @@ fn play_generation_matches_corpus_cases() {
     // update the numbers.
     assert_eq!(checked_no_moves, 2);
     assert_eq!(checked_sequence_moves, 4);
+}
+
+/// Phase 4: cube legality (§7), cube decline (§7), scoring (§8), and the
+/// opening roll (§9) against the corpus cases carrying those expect kinds.
+///
+/// DERIVATIONS (hand-checked against rules.md):
+/// - cube-first-double: cube 1, owner None -> EITHER player may offer the
+///   first double (§7); to_move White -> allowed.
+/// - cube-redouble-only-owner: cube 2 owned by Black, White to move ->
+///   not the owner -> refused.
+/// - cube-no-double-at-64: owner of a 64 cube may not double (ADR 0010
+///   labelled variant) -> refused even though owner == to_move.
+/// - cube-no-double-after-roll: ownership/cap would allow the redouble, but
+///   the dice are already rolled and §7 permits offers only BEFORE the roll;
+///   the engine enforces this structurally (phase != PreRoll after roll).
+/// - cube-decline-scores: White offers at cube 2; decline ends the game and
+///   White wins at the PRE-DOUBLE value, 2 points (multiplier 1, no gammon
+///   check).
+/// - score-*: winner bore off all 15; multiplier 1 (loser has borne off at
+///   least one), 2 (gammon: nothing on the board), 3 (backgammon: bar
+///   checker); points = cube x multiplier.
+/// - opening-higher-plays-both: white 6 vs black 3 (ADR 0013 draw order:
+///   white first); higher roller goes first and plays BOTH dice 6-3, never
+///   6-6; ties re-roll so the first turn is never a double.
+#[test]
+fn cube_score_opening_cases_match_engine() {
+    let mut counts = [0usize; 4]; // cube, cube_decline, score, opening
+    for path in corpus_files() {
+        let case = load_case(&path);
+        let Some(special) = case.expect.special else {
+            continue;
+        };
+        let pos = case
+            .position
+            .to_position()
+            .unwrap_or_else(|e| panic!("{}: convert failed: {e}", case.id));
+        match special {
+            RawSpecial::Cube {
+                allowed,
+                after_roll,
+                ..
+            } => {
+                counts[0] += 1;
+                let mut game = Game::with_position(pos, 0);
+                if after_roll {
+                    // Timing is structural: before the roll the owner may
+                    // offer; once the dice are rolled the phase is Moving and
+                    // no offer is possible regardless of ownership/cap (§7).
+                    assert!(
+                        game.can_offer_double(),
+                        "{}: pre-roll, owner may offer",
+                        case.id
+                    );
+                    game.roll();
+                    assert!(
+                        !game.can_offer_double(),
+                        "{}: after the roll the window is closed",
+                        case.id
+                    );
+                } else {
+                    // Ownership + cap, independent of timing.
+                    assert_eq!(
+                        double_allowed(&pos),
+                        allowed,
+                        "{}: double_allowed (ownership/cap)",
+                        case.id
+                    );
+                    // Fresh game in PreRoll: the cube window is open, so the
+                    // state-machine answer must agree with the pure check.
+                    assert_eq!(
+                        game.can_offer_double(),
+                        allowed,
+                        "{}: pre-roll cube window",
+                        case.id
+                    );
+                }
+            }
+            RawSpecial::CubeDecline {
+                offerer,
+                wins_at_cube,
+            } => {
+                counts[1] += 1;
+                let offerer = parse_player(&offerer).unwrap_or_else(|e| panic!("{}: {e}", case.id));
+                let mut game = Game::with_position(pos, 0);
+                assert!(
+                    game.can_offer_double(),
+                    "{}: the offerer must be able to offer",
+                    case.id
+                );
+                game.offer_double();
+                assert_eq!(
+                    game.phase(),
+                    Phase::CubeOffered,
+                    "{}: on the table",
+                    case.id
+                );
+                game.decline_double();
+                assert_eq!(
+                    game.result(),
+                    Some(GameResult {
+                        winner: offerer,
+                        points: u16::try_from(wins_at_cube).expect("wins_at_cube fits u16"),
+                    }),
+                    "{}: decline scores at the pre-double value",
+                    case.id
+                );
+                assert_eq!(game.phase(), Phase::GameOver, "{}: game over", case.id);
+            }
+            RawSpecial::Score {
+                winner,
+                multiplier: mult,
+                cube,
+            } => {
+                counts[2] += 1;
+                let winner = parse_player(&winner).unwrap_or_else(|e| panic!("{}: {e}", case.id));
+                assert_eq!(
+                    finished_winner(&pos),
+                    Some(winner),
+                    "{}: finished winner",
+                    case.id
+                );
+                assert_eq!(
+                    multiplier(&pos, winner) as i64,
+                    mult,
+                    "{}: multiplier",
+                    case.id
+                );
+                assert_eq!(
+                    game_points(&pos, winner) as i64,
+                    mult * cube,
+                    "{}: game points = cube x multiplier",
+                    case.id
+                );
+            }
+            RawSpecial::Opening { first, dice } => {
+                counts[3] += 1;
+                let first = parse_player(&first).unwrap_or_else(|e| panic!("{}: {e}", case.id));
+                // ADR 0013 draw order: white's die first, then black's; the
+                // case's dice array follows the same order.
+                assert_eq!(
+                    resolve_opening(dice[0], dice[1]),
+                    Some(OpeningRoll { first, dice }),
+                    "{}: higher roller goes first and plays both dice",
+                    case.id
+                );
+            }
+        }
+    }
+    // Counts pinned so silent corpus drift is caught; review, do not just
+    // update the numbers: 4 cube + 1 cube_decline + 6 score + 1 opening.
+    assert_eq!(
+        counts,
+        [4, 1, 6, 1],
+        "cube/cube_decline/score/opening counts"
+    );
+    println!(
+        "phase 4: {} special-expect cases verified",
+        counts.iter().sum::<usize>()
+    );
 }
