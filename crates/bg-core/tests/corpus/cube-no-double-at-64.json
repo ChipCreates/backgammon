@@ -1,0 +1,47 @@
+{
+  "id": "cube-no-double-at-64",
+  "rule": "7",
+  "description": "Cube at 64 owned by white; white (to move, the owner) may NOT offer a further double \u2014 this spec caps the cube at 64.",
+  "position": {
+    "points": [
+      -2,
+      0,
+      0,
+      0,
+      0,
+      5,
+      0,
+      3,
+      0,
+      0,
+      0,
+      -5,
+      5,
+      0,
+      0,
+      0,
+      -3,
+      0,
+      -5,
+      0,
+      0,
+      0,
+      0,
+      2
+    ],
+    "bar_white": 0,
+    "bar_black": 0,
+    "off_white": 0,
+    "off_black": 0,
+    "cube": 64,
+    "cube_owner": "white",
+    "to_move": "white"
+  },
+  "dice": null,
+  "expect": {
+    "kind": "cube",
+    "action": "redouble",
+    "allowed": false
+  },
+  "note": "White owns a cube at 64 and is to move, so any further offer is a redouble. Under this spec's cube-cap variant (rules.md S7; ADR 0010) the cube stops at 64, so the owner of a 64 cube is refused: allowed = False. Real backgammon has no such cap (bkgm.com FAQ: 'no limit to the number of doubles and redoubles'), but this spec pins 64 for engine simplicity (largest game score 64 x 3 = 192). Reaching 64 takes six accepted doubles, so it is practically never hit."
+}
