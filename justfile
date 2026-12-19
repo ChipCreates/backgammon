@@ -71,10 +71,13 @@ webgl-install:
 webgl-smoke *args:
 	cd app && npm run webgl-smoke {{args}}
 
-## --- Assets (Task B — separate session; not yet implemented) ------------------
+## --- Assets (Task B) ---------------------------------------------------------
 
+## Full normalization pipeline: move originals to raw/, analyze, src masters,
+## WebP build, review crops, manifest, budget assert. Local-only (needs raw/).
 assets:
-	@echo "TODO: Task B — asset normalization pipeline" && exit 1
+	python3 tools/assets/pipeline.py
 
+## Verify committed build/ hashes + manifest + 3 MB budget (CI-checkable).
 assets-check:
-	@echo "TODO: Task B — asset budget check" && exit 1
+	python3 tools/assets/check.py

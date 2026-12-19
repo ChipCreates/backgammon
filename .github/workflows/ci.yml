@@ -90,6 +90,11 @@ jobs:
       - name: Duplicate dependency report (informational)
         run: cargo tree -d
 
+      # Assets: build/ is committed within budget; raw/ is gitignored so the
+      # full pipeline cannot run in CI — integrity + budget check only.
+      - name: Asset manifest + budget check
+        run: python3 tools/assets/check.py
+
       # --- Shell artifact ---
       - name: Tauri artifact build
         run: cargo build -p bg-tauri
