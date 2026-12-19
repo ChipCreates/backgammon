@@ -1,0 +1,205 @@
+import { useState } from 'react';
+import { CAMERA_LABELS, CAMERA_PRESETS, type Settings as SettingsState } from '../game/settings';
+import type { CameraPreset } from '../game/types';
+import { BoardArt } from './BoardArt';
+import { Icon } from './Icon';
+import { SiteHeader } from './SiteHeader';
+import { Toggle } from './Toggle';
+
+interface SettingsProps {
+  settings: SettingsState;
+  onChange: (patch: Partial<SettingsState>) => void;
+  onReset: () => void;
+  heroImage: string | null;
+}
+
+const MATERIALS: { label: string; value: string }[] = [
+  { label: 'Frame', value: 'Walnut' },
+  { label: 'Playing surface', value: 'Emerald baize' },
+  { label: 'Points', value: 'Honey oak & roasted walnut' },
+  { label: 'Checkers', value: 'Ivory & ebony' },
+  { label: 'Backdrop', value: 'Charcoal linen' },
+];
+
+/** Settings: every switch is wired to the live table/audio and persisted. */
+export function Settings({ settings, onChange, onReset, heroImage }: SettingsProps) {
+  const [heroFailed, setHeroFailed] = useState(false);
+  const showHeroImage = heroImage !== null && !heroFailed;
+  return (
+    <div className="screen settings-screen" data-testid="settings-screen">
+      <div className="screen-inner">
+        <SiteHeader route="settings" />
+        <main className="settings-main">
+          <header className="settings-head">
+            <div>
+              <h1 className="page-title">Settings</h1>
+              <p className="page-lede">
+                Tune the table to your room. Changes apply immediately and are remembered on this device.
+              </p>
+            </div>
+            <span className="saved-pill" data-testid="settings-saved" role="status">
+              <Icon name="check" size={14} />
+              Saved on this device
+            </span>
+          </header>
+
+          <div className="settings-grid">
+            <section className="settings-col" aria-label="Table preferences">
+              <article className="card settings-card">
+                <header className="card-head">
+                  <div>
+                    <h2 className="card-title">Graphics &amp; lighting</h2>
+                    <p className="card-sub">How the 3D table is lit, shadowed and opened.</p>
+                  </div>
+                  <span className="material-tag mono">Live</span>
+                </header>
+
+                <div className="setting-row">
+                  <div className="setting-copy">
+                    <h3 className="setting-title">Soft contact shadows</h3>
+                    <p className="setting-sub">Soft PCF shadows under the checkers, dice and frame.</p>
+                  </div>
+                  <Toggle
+                    label="Soft contact shadows"
+                    checked={settings.shadows}
+                    onChange={(next) => onChange({ shadows: next })}
+                    testId="setting-shadows"
+                  />
+                </div>
+
+                <div className="setting-row">
+                  <div className="setting-copy">
+                    <h3 className="setting-title">ACES filmic tone mapping</h3>
+                    <p className="setting-sub">Balanced studio highlights on ivory, brass and walnut.</p>
+                  </div>
+                  <Toggle
+                    label="ACES filmic tone mapping"
+                    checked={settings.toneMapping}
+                    onChange={(next) => onChange({ toneMapping: next })}
+                    testId="setting-tone-mapping"
+                  />
+                </div>
+
+                <div className="setting-row setting-row--last">
+                  <div className="setting-copy">
+                    <h3 className="setting-title" id="default-camera-label">Default camera angle</h3>
+                    <p className="setting-sub">The view a table opens with. Cycle any time with 3D Camera.</p>
+                  </div>
+                  <div className="segmented segmented--compact" role="group" aria-labelledby="default-camera-label">
+                    {CAMERA_PRESETS.map((preset: CameraPreset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        className={`segmented-btn${settings.camera === preset ? ' is-active' : ''}`}
+                        aria-pressed={settings.camera === preset}
+                        data-testid={`setting-camera-${preset}`}
+                        onClick={() => onChange({ camera: preset })}
+                      >
+                        {CAMERA_LABELS[preset]}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </article>
+
+              <article className="card settings-card">
+                <header className="card-head">
+                  <div>
+                    <h2 className="card-title">Gameplay &amp; sound</h2>
+                    <p className="card-sub">Guidance on the board and the table&apos;s voice.</p>
+                  </div>
+                </header>
+
+                <div className="setting-row">
+                  <div className="setting-copy">
+                    <h3 className="setting-title">Legal move highlights</h3>
+                    <p className="setting-sub">Glow the checkers you can move and the points they can reach.</p>
+                  </div>
+                  <Toggle
+                    label="Legal move highlights"
+                    checked={settings.highlights}
+                    onChange={(next) => onChange({ highlights: next })}
+                    testId="setting-highlights"
+                  />
+                </div>
+
+                <div className="setting-row">
+                  <div className="setting-copy">
+                    <h3 className="setting-title">3D dice animation</h3>
+                    <p className="setting-sub">Tumble the ivory dice when a new roll arrives. Off snaps them into place.</p>
+                  </div>
+                  <Toggle
+                    label="3D dice animation"
+                    checked={settings.diceAnimation}
+                    onChange={(next) => onChange({ diceAnimation: next })}
+                    testId="setting-dice-animation"
+                  />
+                </div>
+
+                <div className="setting-row setting-row--last">
+                  <div className="setting-copy">
+                    <h3 className="setting-title">Sound effects</h3>
+                    <p className="setting-sub">Synthesized dice, checker clicks and chimes. Starts after your first tap.</p>
+                  </div>
+                  <Toggle
+                    label="Sound effects"
+                    checked={settings.sound}
+                    onChange={(next) => onChange({ sound: next })}
+                    testId="setting-sound"
+                  />
+                </div>
+              </article>
+            </section>
+
+            <aside className="settings-col" aria-label="Active material set">
+              <article className="card material-card">
+                <header className="card-head">
+                  <h2 className="card-title">Active material set</h2>
+                  <span className="material-tag mono">Walnut &amp; emerald</span>
+                </header>
+                <div className="material-visual">
+                  {showHeroImage ? (
+                    <img
+                      className="hero-visual-img"
+                      src={heroImage}
+                      alt="The walnut and emerald table"
+                      onError={() => setHeroFailed(true)}
+                    />
+                  ) : (
+                    <BoardArt className="hero-art" />
+                  )}
+                </div>
+                <dl className="material-list">
+                  {MATERIALS.map((row) => (
+                    <div key={row.label} className="material-row">
+                      <dt>{row.label}</dt>
+                      <dd>{row.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <button
+                  type="button"
+                  className="btn btn--secondary btn--block"
+                  data-testid="setting-reset"
+                  onClick={onReset}
+                >
+                  <Icon name="refresh" size={16} />
+                  Reset to defaults
+                </button>
+                <p className="settings-footnote">
+                  Sound is synthesized in the browser — there are no audio downloads. Reduced-motion preferences
+                  shorten dice tumbles automatically.
+                </p>
+              </article>
+
+              <a className="btn btn--ghost btn--block" href="#/lobby">
+                <Icon name="arrowRight" size={16} />
+                Back to the lobby
+              </a>
+            </aside>
+          </div>
+        </main>
+      </div>
+    </div>
+  );
+}

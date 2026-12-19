@@ -1,0 +1,154 @@
+import type { StorageAdapter } from '../platform/bridge';
+import { parseFixture } from './fixtures';
+import { isGameOverReason, sanitizeHistory, type HistoryRecord } from './history';
+import { sanitizeSettings, type Settings } from './settings';
+import { isDecimalU64 } from './seed';
+import type { GameMode, GameOverReason } from './types';
+
+export const SAVE_KEY = 'tavla3d.save.v1';
+export const SAVE_VERSION = 1 as const;
+
+/**
+ * Everything about the live session that is not inside the wasm snapshots:
+ * undo is deliberately NOT persisted (a reload leaves a clean flow), but dice
+ * display, turn numbering and seed sequencing are, so a resumed table looks
+ * and continues exactly like the one that was saved.
+ */
+export interface SaveExtras {
+  turnNo: number;
+  moveCount: number;
+  gameNumber: number;
+  /** Decimal u64 seed the match was started from. */
+  seedBase: string;
+  /** Number of games already created in this match (feeds seedForGame). */
+  seedCursor: number;
+  lastRoll: [number, number] | null;
+  diceNonce: number;
+  gameOverReason: GameOverReason | null;
+  /** QA fixture id when the match was started with `?fixture=`; else null. */
+  fixture: string | null;
+}
+
+export interface SaveFile {
+  version: typeof SAVE_VERSION;
+  savedAt: number;
+  gameSnapshot: string;
+  matchSnapshot: string;
+  target: number;
+  mode: GameMode;
+  history: HistoryRecord[];
+  settings: Settings;
+  extras: SaveExtras;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function nonNegInt(value: unknown, fallback: number): number {
+  return typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.floor(value)) : fallback;
+}
+
+function sanitizeLastRoll(value: unknown): [number, number] | null {
+  if (
+    Array.isArray(value) &&
+    value.length === 2 &&
+    value.every((n) => typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= 6)
+  ) {
+    return [value[0] as number, value[1] as number];
+  }
+  return null;
+}
+
+/**
+ * Validate + coerce an untrusted save payload. Returns null when the payload is
+ * structurally unusable (missing wasm snapshots, wrong version, bad mode).
+ * The wasm `restore_game`/`restore_match` calls are the second gate and are
+ * done by the controller; any error there is handled by the caller.
+ */
+export function sanitizeSave(raw: unknown): SaveFile | null {
+  if (!isRecord(raw) || raw.version !== SAVE_VERSION) {
+    return null;
+  }
+  if (typeof raw.gameSnapshot !== 'string' || raw.gameSnapshot.length === 0) {
+    return null;
+  }
+  if (typeof raw.matchSnapshot !== 'string' || raw.matchSnapshot.length === 0) {
+    return null;
+  }
+  const mode: GameMode = raw.mode === 'computer' ? 'computer' : raw.mode === 'hotseat' ? 'hotseat' : (null as never);
+  if (mode === null) {
+    return null;
+  }
+  const target = nonNegInt(raw.target, 0);
+  if (target < 1) {
+    return null;
+  }
+  const extrasRaw = isRecord(raw.extras) ? raw.extras : {};
+  const seedBase =
+    typeof extrasRaw.seedBase === 'string' && isDecimalU64(extrasRaw.seedBase)
+      ? extrasRaw.seedBase
+      : '0';
+  return {
+    version: SAVE_VERSION,
+    savedAt: nonNegInt(raw.savedAt, 0),
+    gameSnapshot: raw.gameSnapshot,
+    matchSnapshot: raw.matchSnapshot,
+    target,
+    mode,
+    history: sanitizeHistory(raw.history),
+    settings: sanitizeSettings(raw.settings),
+    extras: {
+      turnNo: nonNegInt(extrasRaw.turnNo, 0),
+      moveCount: nonNegInt(extrasRaw.moveCount, 0),
+      gameNumber: Math.max(1, nonNegInt(extrasRaw.gameNumber, 1)),
+      seedBase,
+      seedCursor: nonNegInt(extrasRaw.seedCursor, 0),
+      lastRoll: sanitizeLastRoll(extrasRaw.lastRoll),
+      diceNonce: nonNegInt(extrasRaw.diceNonce, 0),
+      gameOverReason: isGameOverReason(extrasRaw.gameOverReason) ? extrasRaw.gameOverReason : null,
+      fixture: parseFixture(typeof extrasRaw.fixture === 'string' ? extrasRaw.fixture : null),
+    },
+  };
+}
+
+export interface LoadSaveResult {
+  save: SaveFile | null;
+  /** True when a payload existed but could not be parsed/validated. */
+  corrupt: boolean;
+}
+
+export function loadSave(storage: StorageAdapter): LoadSaveResult {
+  let text: string | null;
+  try {
+    text = storage.get(SAVE_KEY);
+  } catch {
+    return { save: null, corrupt: false };
+  }
+  if (text === null) {
+    return { save: null, corrupt: false };
+  }
+  try {
+    const parsed: unknown = JSON.parse(text);
+    const save = sanitizeSave(parsed);
+    return save === null ? { save: null, corrupt: true } : { save, corrupt: false };
+  } catch {
+    return { save: null, corrupt: true };
+  }
+}
+
+export function writeSave(storage: StorageAdapter, save: SaveFile): void {
+  try {
+    storage.set(SAVE_KEY, JSON.stringify(save));
+  } catch {
+    // Storage may be unavailable or full; the in-memory match still works.
+  }
+}
+
+export function clearSave(storage: StorageAdapter): void {
+  try {
+    storage.remove(SAVE_KEY);
+  } catch {
+    // Nothing to clear.
+  }
+}

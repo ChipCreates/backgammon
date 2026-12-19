@@ -1,0 +1,801 @@
+import {
+  gameFromPosition,
+  gameFromSnapshot,
+  matchFromSnapshot,
+  newGame,
+  newMatch,
+  wasmErrorMessage,
+  type WasmGame,
+  type WasmMatch,
+} from '../wasm/game';
+import { chooseBotDoubleResponse, chooseBotPlay, isBotTurn } from './bot';
+import { getFixture, parseFixture } from './fixtures';
+import { cloneHistory, lastTurnRecord, type HistoryRecord } from './history';
+import { formatDice, isHit, playerDisplayName, resultKindLabel, sameMove, moveToken } from './notation';
+import { SAVE_VERSION, type SaveExtras, type SaveFile } from './save';
+import { seedForGame } from './seed';
+import type { Settings } from './settings';
+import type {
+  GameMode,
+  GameOverReason,
+  GameResult,
+  MatchOutcome,
+  MatchScore,
+  Move,
+  OpeningRoll,
+  Phase,
+  Player,
+  Position,
+} from './types';
+
+/** Who initiated an action: the human at this device, or the local bot. */
+export type Actor = 'player' | 'bot';
+
+export type BotAction = 'roll' | 'move' | 'pass' | 'accept' | 'decline';
+
+/** Undo history is bounded; each entry is a pair of op-log snapshots. */
+const MAX_UNDO = 80;
+
+/** Everything the HUD needs, rebuilt after every mutation. */
+export interface TableView {
+  position: Position;
+  phase: Phase;
+  legalMoves: Move[];
+  result: GameResult | null;
+  canOfferDouble: boolean;
+  hasLegalMove: boolean;
+  match: MatchScore;
+  matchOver: boolean;
+  matchWinner: Player | null;
+  gameOverReason: GameOverReason | null;
+  /** Last rolled pair (kept while moving / after the turn). */
+  lastRoll: [number, number] | null;
+  diceNonce: number;
+  turns: HistoryRecord[];
+  canUndo: boolean;
+  gameNumber: number;
+  mode: GameMode;
+  target: number;
+  turnNo: number;
+  botTurn: boolean;
+  /** "Single game" | "Gammon" | "Backgammon" once the game is over. */
+  resultKind: string | null;
+  /** QA fixture id when started with `?fixture=` (labelled in the HUD). */
+  fixture: string | null;
+}
+
+interface UndoEntry {
+  actor: Actor;
+  gameSnapshot: string;
+  matchSnapshot: string;
+  turns: HistoryRecord[];
+  turnNo: number;
+  moveCount: number;
+  gameNumber: number;
+  seedCursor: number;
+  lastRoll: [number, number] | null;
+  diceNonce: number;
+  gameOverReason: GameOverReason | null;
+  resultApplied: boolean;
+}
+
+export interface CreateOptions {
+  mode: GameMode;
+  target: number;
+  /** Base seed for the match; game 1 uses it directly. */
+  seed: string;
+  /** Optional QA fixture id: every game starts from that near-end position. */
+  fixture?: string | null;
+}
+
+function isMatchOver(match: MatchScore): boolean {
+  return match.score[0] >= match.target || match.score[1] >= match.target;
+}
+
+function matchWinnerOf(match: MatchScore): Player | null {
+  if (!isMatchOver(match)) {
+    return null;
+  }
+  return match.score[0] >= match.score[1] ? 'white' : 'black';
+}
+
+/** Resolve the winner of a finished match: the side that reached the target. */
+export function matchWinner(match: MatchScore): Player | null {
+  return matchWinnerOf(match);
+}
+
+export function isMatchComplete(match: MatchScore): boolean {
+  return isMatchOver(match);
+}
+
+/** New game from the initial position, or from a QA fixture when one is set. */
+function createGameForFixture(fixtureId: string | null, seed: string): WasmGame {
+  const fixture = getFixture(fixtureId);
+  if (fixture === null) {
+    return newGame(seed);
+  }
+  return gameFromPosition(JSON.stringify(fixture.position), seed);
+}
+
+/**
+ * The local game controller. Owns the wasm Game + Match, the undo stack and
+ * the HUD view; React reads it through `useSyncExternalStore`.
+ */
+export class TableController {
+  private game: WasmGame;
+  private match: WasmMatch;
+  private readonly mode: GameMode;
+  private readonly seedBase: string;
+  private readonly fixture: string | null;
+  private seedCursor: number;
+  private gameNumber: number;
+  private turnNo: number;
+  private moveCount: number;
+  private turns: HistoryRecord[];
+  private lastRoll: [number, number] | null;
+  private diceNonce: number;
+  private gameOverReason: GameOverReason | null;
+  private resultApplied: boolean;
+  private undoStack: UndoEntry[];
+  private view: TableView;
+  private readonly listeners: Set<() => void>;
+
+  private constructor(args: {
+    game: WasmGame;
+    match: WasmMatch;
+    mode: GameMode;
+    seedBase: string;
+    fixture: string | null;
+    seedCursor: number;
+    gameNumber: number;
+    turnNo: number;
+    moveCount: number;
+    turns: HistoryRecord[];
+    lastRoll: [number, number] | null;
+    diceNonce: number;
+    gameOverReason: GameOverReason | null;
+    resultApplied: boolean;
+  }) {
+    this.game = args.game;
+    this.match = args.match;
+    this.mode = args.mode;
+    this.seedBase = args.seedBase;
+    this.fixture = args.fixture;
+    this.seedCursor = args.seedCursor;
+    this.gameNumber = args.gameNumber;
+    this.turnNo = args.turnNo;
+    this.moveCount = args.moveCount;
+    this.turns = args.turns;
+    this.lastRoll = args.lastRoll;
+    this.diceNonce = args.diceNonce;
+    this.gameOverReason = args.gameOverReason;
+    this.resultApplied = args.resultApplied;
+    this.undoStack = [];
+    this.listeners = new Set();
+    this.view = this.buildView();
+  }
+
+  /** Start a new match with a fresh opening-roll game. */
+  static create(options: CreateOptions): TableController {
+    const target = Math.max(1, Math.floor(options.target));
+    const match = newMatch(target);
+    const seed = seedForGame(options.seed, 0);
+    const fixture = parseFixture(options.fixture ?? null);
+    let game: WasmGame;
+    try {
+      game = createGameForFixture(fixture, seed);
+    } catch (error) {
+      match.free();
+      throw new Error(wasmErrorMessage(error), { cause: error });
+    }
+    return new TableController({
+      game,
+      match,
+      mode: options.mode,
+      seedBase: options.seed,
+      fixture,
+      seedCursor: 1,
+      gameNumber: 1,
+      turnNo: 0,
+      moveCount: 0,
+      turns: [],
+      lastRoll: null,
+      diceNonce: 0,
+      gameOverReason: null,
+      resultApplied: false,
+    });
+  }
+
+  /**
+   * Restore a saved match. The wasm op-log replay verifies the snapshots; if
+   * either restore fails this throws and the caller falls back to a fresh game.
+   */
+  static restore(save: SaveFile): TableController {
+    const game = gameFromSnapshot(save.gameSnapshot);
+    let match: WasmMatch;
+    try {
+      match = matchFromSnapshot(save.matchSnapshot);
+    } catch (error) {
+      game.free();
+      throw new Error(wasmErrorMessage(error), { cause: error });
+    }
+    try {
+      const phase = JSON.parse(game.phase()) as Phase;
+      const turns = save.history;
+      let maxTurnNo = 0;
+      for (const record of turns) {
+        if (record.kind === 'turn') {
+          maxTurnNo = Math.max(maxTurnNo, record.no);
+        }
+      }
+      return new TableController({
+        game,
+        match,
+        mode: save.mode,
+        seedBase: save.extras.seedBase,
+        fixture: save.extras.fixture,
+        seedCursor: Math.max(1, save.extras.seedCursor),
+        gameNumber: Math.max(1, save.extras.gameNumber),
+        turnNo: Math.max(save.extras.turnNo, maxTurnNo),
+        moveCount: save.extras.moveCount,
+        turns: cloneHistory(turns),
+        lastRoll: save.extras.lastRoll,
+        diceNonce: save.extras.diceNonce,
+        gameOverReason: save.extras.gameOverReason,
+        // Invariant: a saved game that is GameOver already had its result
+        // applied to the match when the action was autosaved.
+        resultApplied: phase.kind === 'gameover',
+      });
+    } catch (error) {
+      game.free();
+      match.free();
+      throw new Error(wasmErrorMessage(error), { cause: error });
+    }
+  }
+
+  getView = (): TableView => this.view;
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
+
+  /** Release the wasm objects (called when a session is replaced/unmounted). */
+  dispose(): void {
+    try {
+      this.game.free();
+      this.match.free();
+    } catch {
+      // Already freed; nothing to do.
+    }
+    this.listeners.clear();
+  }
+
+  // ---------------------------------------------------------------- reads
+
+  private readPosition(): Position {
+    return JSON.parse(this.game.position()) as Position;
+  }
+
+  private readPhase(): Phase {
+    return JSON.parse(this.game.phase()) as Phase;
+  }
+
+  private readLegalMoves(): Move[] {
+    return JSON.parse(this.game.legal_next_moves()) as Move[];
+  }
+
+  private readLegalPlays(): Move[][] {
+    return (JSON.parse(this.game.legal_plays()) as { moves: Move[] }[]).map((play) => play.moves);
+  }
+
+  private readResult(): GameResult | null {
+    const parsed = JSON.parse(this.game.result()) as GameResult | null;
+    return parsed !== null && typeof parsed === 'object' && (parsed.winner === 'white' || parsed.winner === 'black')
+      ? parsed
+      : null;
+  }
+
+  private readMatch(): MatchScore {
+    return JSON.parse(this.match.score()) as MatchScore;
+  }
+
+  private buildView(): TableView {
+    const position = this.readPosition();
+    const phase = this.readPhase();
+    const legalMoves = this.readLegalMoves();
+    const result = this.readResult();
+    const match = this.readMatch();
+    const matchOver = isMatchOver(match);
+    const botTurn = isBotTurn({
+      mode: this.mode,
+      phase: phase.kind,
+      toMove: position.to_move,
+      gameOver: phase.kind === 'gameover',
+    });
+    return {
+      position,
+      phase,
+      legalMoves,
+      result,
+      canOfferDouble: this.game.can_offer_double(),
+      hasLegalMove: this.game.has_legal_move(),
+      match,
+      matchOver,
+      matchWinner: matchWinnerOf(match),
+      gameOverReason: this.gameOverReason,
+      lastRoll: this.lastRoll,
+      diceNonce: this.diceNonce,
+      turns: cloneHistory(this.turns),
+      canUndo: this.undoStack.length > 0,
+      gameNumber: this.gameNumber,
+      mode: this.mode,
+      target: match.target,
+      turnNo: this.turnNo,
+      botTurn,
+      resultKind: result ? resultKindLabel(result.points, position.cube.value) : null,
+      fixture: this.fixture,
+    };
+  }
+
+  private emit(): void {
+    this.view = this.buildView();
+    for (const listener of this.listeners) {
+      listener();
+    }
+  }
+
+  // ------------------------------------------------------------ snapshots
+
+  private captureUndo(actor: Actor): UndoEntry {
+    return {
+      actor,
+      gameSnapshot: this.game.snapshot(),
+      matchSnapshot: this.match.snapshot(),
+      turns: cloneHistory(this.turns),
+      turnNo: this.turnNo,
+      moveCount: this.moveCount,
+      gameNumber: this.gameNumber,
+      seedCursor: this.seedCursor,
+      lastRoll: this.lastRoll ? ([...this.lastRoll] as [number, number]) : null,
+      diceNonce: this.diceNonce,
+      gameOverReason: this.gameOverReason,
+      resultApplied: this.resultApplied,
+    };
+  }
+
+  /** Replace both wasm objects + UI metadata from an undo entry. */
+  private restoreUndoEntry(entry: UndoEntry): void {
+    const nextGame = gameFromSnapshot(entry.gameSnapshot);
+    let nextMatch: WasmMatch;
+    try {
+      nextMatch = matchFromSnapshot(entry.matchSnapshot);
+    } catch (error) {
+      nextGame.free();
+      throw new Error(wasmErrorMessage(error), { cause: error });
+    }
+    this.game.free();
+    this.match.free();
+    this.game = nextGame;
+    this.match = nextMatch;
+    this.turns = cloneHistory(entry.turns);
+    this.turnNo = entry.turnNo;
+    this.moveCount = entry.moveCount;
+    this.gameNumber = entry.gameNumber;
+    this.seedCursor = entry.seedCursor;
+    this.lastRoll = entry.lastRoll ? ([...entry.lastRoll] as [number, number]) : null;
+    this.diceNonce = entry.diceNonce;
+    this.gameOverReason = entry.gameOverReason;
+    this.resultApplied = entry.resultApplied;
+  }
+
+  /**
+   * Run one mutating action with an undo snapshot captured first. On any
+   * exception the snapshot is restored so the table can never be left in a
+   * half-applied state.
+   */
+  private mutate(actor: Actor, action: () => void): void {
+    let entry: UndoEntry;
+    try {
+      entry = this.captureUndo(actor);
+    } catch (error) {
+      throw new Error(wasmErrorMessage(error), { cause: error });
+    }
+    this.undoStack.push(entry);
+    if (this.undoStack.length > MAX_UNDO) {
+      this.undoStack.shift();
+    }
+    try {
+      action();
+      this.settleResult();
+    } catch (error) {
+      this.undoStack.pop();
+      try {
+        this.restoreUndoEntry(entry);
+      } catch {
+        // If even the snapshot cannot be restored the engine is unchanged
+        // unless the action partially applied; surface the original error.
+      }
+      this.view = this.buildView();
+      throw new Error(wasmErrorMessage(error), { cause: error });
+    }
+    this.emit();
+  }
+
+  /**
+   * When the game just finished, apply its result to the match exactly once.
+   * Undo restores the pre-action match snapshot, so a replayed ending is
+   * scored once again — never twice.
+   */
+  private settleResult(): void {
+    const phase = this.readPhase();
+    if (phase.kind !== 'gameover') {
+      this.resultApplied = false;
+      return;
+    }
+    if (this.resultApplied) {
+      return;
+    }
+    const result = this.readResult();
+    if (result === null) {
+      return;
+    }
+    const outcome = JSON.parse(this.match.apply_game(JSON.stringify(result))) as MatchOutcome;
+    this.resultApplied = true;
+    const after = this.readMatch();
+    const over = outcome.over || isMatchOver(after);
+    const winner = result.winner;
+    const name = playerDisplayName(winner, this.mode);
+    const reason = this.gameOverReason;
+    if (reason === 'decline') {
+      if (over) {
+        this.turns.push({
+          kind: 'event',
+          tone: 'match',
+          player: winner,
+          text: `${name} wins the match, ${after.score[0]}–${after.score[1]}`,
+        });
+      }
+      return;
+    }
+    if (over) {
+      this.turns.push({
+        kind: 'event',
+        tone: 'match',
+        player: winner,
+        text: `${name} wins the match, ${after.score[0]}–${after.score[1]}`,
+      });
+      return;
+    }
+    const kind = resultKindLabel(result.points, this.readPosition().cube.value).toLowerCase();
+    this.turns.push({
+      kind: 'event',
+      tone: 'game',
+      player: winner,
+      text: `${name} wins ${result.points} point${result.points === 1 ? '' : 's'} · ${kind} · Match ${after.score[0]}–${after.score[1]}`,
+    });
+  }
+
+  // ------------------------------------------------------------- history
+
+  private appendToken(mover: Player, token: string): void {
+    const turn = lastTurnRecord(this.turns);
+    if (turn !== null && turn.player === mover) {
+      turn.tokens.push(token);
+      return;
+    }
+    this.turnNo += 1;
+    this.turns.push({
+      kind: 'turn',
+      no: this.turnNo,
+      player: mover,
+      dice: null,
+      tokens: [token],
+      opening: false,
+    });
+  }
+
+  // ------------------------------------------------------------- actions
+
+  /** Opening roll: both roll one die; the higher roller plays both. */
+  rollOpening(actor: Actor = 'player'): void {
+    if (this.readPhase().kind !== 'openingroll') {
+      return;
+    }
+    this.mutate(actor, () => {
+      const opening = JSON.parse(this.game.roll_opening()) as OpeningRoll;
+      const dice: [number, number] = [opening.dice[0], opening.dice[1]];
+      this.lastRoll = dice;
+      this.diceNonce += 1;
+      this.turnNo += 1;
+      this.gameOverReason = null;
+      this.turns.push({
+        kind: 'turn',
+        no: this.turnNo,
+        player: opening.first,
+        dice,
+        tokens: [],
+        opening: true,
+        note: 'Opening roll',
+      });
+    });
+  }
+
+  /** Roll the turn's dice (PreRoll -> Moving). */
+  roll(actor: Actor = 'player'): void {
+    if (this.readPhase().kind !== 'preroll') {
+      return;
+    }
+    if (this.mode === 'computer' && actor === 'player' && this.readPosition().to_move === 'black') {
+      return; // the bot rolls its own turn
+    }
+    this.mutate(actor, () => {
+      const mover = this.readPosition().to_move;
+      this.game.roll();
+      const remaining = this.readPhase().dice_remaining ?? [];
+      const dice: [number, number] = [remaining[0] ?? 0, remaining[1] ?? 0];
+      this.lastRoll = dice;
+      this.diceNonce += 1;
+      this.turnNo += 1;
+      this.turns.push({
+        kind: 'turn',
+        no: this.turnNo,
+        player: mover,
+        dice,
+        tokens: [],
+        opening: false,
+      });
+    });
+  }
+
+  /** Apply one offered legal move. Returns false when the move was not legal. */
+  move(candidate: Move, actor: Actor = 'player'): boolean {
+    if (this.readPhase().kind !== 'moving') {
+      return false;
+    }
+    const before = this.readPosition();
+    const match = this.readLegalMoves().find((move) => sameMove(move, candidate));
+    if (match === undefined) {
+      return false;
+    }
+    if (this.mode === 'computer' && actor === 'player' && before.to_move === 'black') {
+      return false;
+    }
+    const hit = isHit(before, match);
+    const token = moveToken(match, hit);
+    this.mutate(actor, () => {
+      this.game.apply_move(JSON.stringify(match));
+      this.appendToken(before.to_move, token);
+      this.moveCount += 1;
+      if (this.readPhase().kind === 'gameover') {
+        this.gameOverReason = 'bearoff';
+      }
+    });
+    return true;
+  }
+
+  /** Pass the turn when the rolled dice allow no legal move. */
+  pass(actor: Actor = 'player'): void {
+    const phase = this.readPhase();
+    if (phase.kind !== 'moving' || this.readLegalMoves().length > 0) {
+      return;
+    }
+    const mover = this.readPosition().to_move;
+    if (this.mode === 'computer' && actor === 'player' && mover === 'black') {
+      return;
+    }
+    this.mutate(actor, () => {
+      this.game.pass_turn();
+      const turn = lastTurnRecord(this.turns);
+      if (turn !== null && turn.player === mover) {
+        turn.note = 'No legal move — passed';
+      } else {
+        this.turnNo += 1;
+        this.turns.push({
+          kind: 'turn',
+          no: this.turnNo,
+          player: mover,
+          dice: this.lastRoll ? ([...this.lastRoll] as [number, number]) : null,
+          tokens: [],
+          opening: false,
+          note: 'No legal move — passed',
+        });
+      }
+    });
+  }
+
+  /** Offer a double (PreRoll only, before rolling). */
+  offerDouble(actor: Actor = 'player'): void {
+    if (this.readPhase().kind !== 'preroll' || !this.game.can_offer_double()) {
+      return;
+    }
+    const offerer = this.readPosition().to_move;
+    if (this.mode === 'computer' && offerer === 'black') {
+      return; // the casual computer never offers a double
+    }
+    if (this.mode === 'computer' && actor !== 'player') {
+      return;
+    }
+    this.mutate(actor, () => {
+      this.game.offer_double();
+      const after = this.readPosition();
+      this.turns.push({
+        kind: 'event',
+        tone: 'cube',
+        player: offerer,
+        text: `${playerDisplayName(offerer, this.mode)} offers a double to ${after.cube.value * 2}`,
+      });
+    });
+  }
+
+  /** The opponent accepts the double. */
+  acceptDouble(actor: Actor = 'player'): void {
+    if (this.readPhase().kind !== 'cubeoffered') {
+      return;
+    }
+    this.mutate(actor, () => {
+      this.game.accept_double();
+      const after = this.readPosition();
+      const owner = after.cube.owner;
+      const ownerName = owner ? playerDisplayName(owner, this.mode) : 'The taker';
+      this.turns.push({
+        kind: 'event',
+        tone: 'cube',
+        text: `${ownerName} accepts the double — cube at ${after.cube.value}, owned by ${ownerName}`,
+      });
+    });
+  }
+
+  /** The opponent declines the double: the offerer wins at the pre-double value. */
+  declineDouble(actor: Actor = 'player'): void {
+    if (this.readPhase().kind !== 'cubeoffered') {
+      return;
+    }
+    this.mutate(actor, () => {
+      const offerer = this.readPosition().to_move;
+      const decliner: Player = offerer === 'white' ? 'black' : 'white';
+      this.game.decline_double();
+      this.gameOverReason = 'decline';
+      const result = this.readResult();
+      const points = result?.points ?? this.readPosition().cube.value;
+      this.turns.push({
+        kind: 'event',
+        tone: 'cube',
+        player: decliner,
+        text: `${playerDisplayName(decliner, this.mode)} declines — ${playerDisplayName(offerer, this.mode)} wins ${points} point${points === 1 ? '' : 's'}`,
+      });
+    });
+  }
+
+  /** Start the next game, or a fresh match when the current match is over. */
+  nextGame(actor: Actor = 'player'): void {
+    if (this.readPhase().kind !== 'gameover') {
+      return;
+    }
+    const matchNow = this.readMatch();
+    const over = isMatchOver(matchNow);
+    this.mutate(actor, () => {
+      if (over) {
+        const fresh = newMatch(matchNow.target);
+        this.match.free();
+        this.match = fresh;
+        this.turns = [];
+        this.turnNo = 0;
+        this.gameNumber = 0;
+        this.resultApplied = false;
+        this.gameOverReason = null;
+      }
+      const seed = seedForGame(this.seedBase, this.seedCursor);
+      this.seedCursor += 1;
+      const next = createGameForFixture(this.fixture, seed);
+      this.game.free();
+      this.game = next;
+      this.gameNumber += 1;
+      this.lastRoll = null;
+      this.gameOverReason = null;
+      if (this.gameNumber > 1) {
+        this.turns.push({
+          kind: 'event',
+          tone: 'info',
+          text: `Game ${this.gameNumber} begins`,
+        });
+      }
+    });
+  }
+
+  /** Undo. Hotseat: one action. Computer mode: your last action + its replies. */
+  undo(): boolean {
+    if (this.undoStack.length === 0) {
+      return false;
+    }
+    let entry = this.undoStack.pop() as UndoEntry;
+    while (this.mode === 'computer' && entry.actor !== 'player' && this.undoStack.length > 0) {
+      entry = this.undoStack.pop() as UndoEntry;
+    }
+    try {
+      this.restoreUndoEntry(entry);
+    } catch (error) {
+      throw new Error(wasmErrorMessage(error), { cause: error });
+    }
+    this.emit();
+    return true;
+  }
+
+  /**
+   * Perform the next automatic action for the local computer, if it is its
+   * turn. Returns what it did (for HUD sound/status) or null.
+   */
+  botAct(): BotAction | null {
+    if (this.mode !== 'computer') {
+      return null;
+    }
+    const position = this.readPosition();
+    const phase = this.readPhase();
+    const bot: Player = 'black';
+
+    if (phase.kind === 'cubeoffered' && position.to_move === 'white') {
+      const doubled = position.cube.value * 2;
+      const decision = chooseBotDoubleResponse(position, bot, doubled);
+      if (decision === 'accept') {
+        this.acceptDouble('bot');
+        return 'accept';
+      }
+      this.declineDouble('bot');
+      return 'decline';
+    }
+
+    if (position.to_move !== bot) {
+      return null;
+    }
+    if (phase.kind === 'preroll') {
+      this.roll('bot');
+      return 'roll';
+    }
+    if (phase.kind === 'moving') {
+      const legal = this.readLegalMoves();
+      if (legal.length === 0) {
+        this.pass('bot');
+        return 'pass';
+      }
+      const plays = this.readLegalPlays();
+      const play = chooseBotPlay(plays, position, bot, this.seedBase, this.moveCount * 97 + this.turnNo * 13 + 1);
+      const first = play !== null && play.length > 0 ? play[0] : legal[0];
+      return this.move(first, 'bot') ? 'move' : null;
+    }
+    return null;
+  }
+
+  /** Serialize the whole session for autosave / resume. */
+  toSave(settings: Settings): SaveFile {
+    const match = this.readMatch();
+    const extras: SaveExtras = {
+      turnNo: this.turnNo,
+      moveCount: this.moveCount,
+      gameNumber: this.gameNumber,
+      seedBase: this.seedBase,
+      seedCursor: this.seedCursor,
+      lastRoll: this.lastRoll,
+      diceNonce: this.diceNonce,
+      gameOverReason: this.gameOverReason,
+      fixture: this.fixture,
+    };
+    return {
+      version: SAVE_VERSION,
+      savedAt: Date.now(),
+      gameSnapshot: this.game.snapshot(),
+      matchSnapshot: this.match.snapshot(),
+      target: match.target,
+      mode: this.mode,
+      history: cloneHistory(this.turns),
+      settings,
+      extras,
+    };
+  }
+
+  /** One-line description of a last-roll pair, for tests/debug labels. */
+  static describeDice(dice: [number, number] | null): string {
+    return dice === null ? '—' : formatDice(dice);
+  }
+}

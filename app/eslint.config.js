@@ -22,8 +22,12 @@ export default tseslint.config(
         process: 'readonly',
         Buffer: 'readonly',
         URL: 'readonly',
-        // window exists only inside the browser-evaluated render callback
+        // window/document/etc. exist only inside browser-evaluated callbacks
         window: 'readonly',
+        document: 'readonly',
+        getComputedStyle: 'readonly',
+        localStorage: 'readonly',
+        sessionStorage: 'readonly',
       },
     },
   },

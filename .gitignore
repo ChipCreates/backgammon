@@ -20,3 +20,11 @@ node_modules/
 # Local state
 *.log
 .DS_Store
+
+# Local working area (screenshots, Playwright temp, agent scratch).
+/.work/
+
+# Python / Blender caches and backup files
+__pycache__/
+*.pyc
+*.blend1
