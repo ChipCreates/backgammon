@@ -97,8 +97,14 @@ async function metrics(page) {
         lobby: !!document.querySelector('[data-testid="lobby-screen"]'),
         table: !!document.querySelector('[data-testid="table-screen"]'),
         settings: !!document.querySelector('[data-testid="settings-screen"]'),
+        profiles: !!document.querySelector('[data-testid="profiles-screen"]'),
         boardReady: document.querySelector('[data-testid="board-scene"]')?.getAttribute('data-board-ready'),
         boardError: document.querySelector('[data-testid="board-scene"]')?.getAttribute('data-board-error'),
+        gpuClass: document.querySelector('[data-testid="board-scene"]')?.getAttribute('data-gpu-class'),
+        gpuTier: document.querySelector('[data-testid="board-scene"]')?.getAttribute('data-gpu-tier'),
+        gpuQuality: document.querySelector('[data-testid="board-scene"]')?.getAttribute('data-gpu-quality'),
+        hardwareStatus: document.querySelector('[data-testid="hardware-status"]')?.textContent?.trim() ?? null,
+        hardwareRenderer: document.querySelector('[data-testid="hardware-renderer"]')?.textContent?.trim() ?? null,
       },
     };
   });
@@ -164,6 +170,8 @@ for (const view of VIEWPORTS) {
   if (!m.selectors.table) note(view.name, 'error', 'table-screen testid missing');
   if (m.selectors.boardError) note(view.name, 'error', `board error: ${m.selectors.boardError}`);
   if (m.overflowX) note(view.name, 'error', 'horizontal overflow on table');
+  if (!m.selectors.gpuClass) note(view.name, 'error', 'board-scene is missing data-gpu-class');
+  console.log(`hardware on table: class=${m.selectors.gpuClass} tier=${m.selectors.gpuTier} quality=${m.selectors.gpuQuality}`);
 
   // Accessible move path: open the DOM move list if present and make one
   // move through it (proves the same game path without canvas hit-testing).
@@ -200,6 +208,18 @@ for (const view of VIEWPORTS) {
   console.log(`metrics settings: ${JSON.stringify(m)}`);
   if (!m.selectors.settings) note(view.name, 'error', 'settings-screen testid missing');
   if (m.overflowX) note(view.name, 'error', 'horizontal overflow on settings');
+  if (!m.selectors.hardwareStatus) note(view.name, 'error', 'hardware-status missing on settings');
+  console.log(`hardware on settings: ${JSON.stringify({ status: m.selectors.hardwareStatus, renderer: m.selectors.hardwareRenderer })}`);
+
+  // Profiles ------------------------------------------------------------
+  await page.goto(`${APP_URL}/#/profiles`, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('[data-testid="app-shell"]', { timeout: 15000 });
+  await settle(page, 700);
+  await capture(page, view, 'profiles');
+  m = await metrics(page);
+  console.log(`metrics profiles: ${JSON.stringify(m)}`);
+  if (!m.selectors.profiles) note(view.name, 'error', 'profiles-screen testid missing');
+  if (m.overflowX) note(view.name, 'error', 'horizontal overflow on profiles');
 
   await context.close();
 }

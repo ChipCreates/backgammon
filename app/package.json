@@ -16,6 +16,7 @@
     "webgl-smoke": "node scripts/webgl-smoke.mjs",
     "ui-audit": "node scripts/ui-audit.mjs",
     "ui-flow": "node scripts/ui-flow.mjs",
+    "ui-followup": "node scripts/ui-followup.mjs",
     "tauri": "tauri"
   },
   "dependencies": {

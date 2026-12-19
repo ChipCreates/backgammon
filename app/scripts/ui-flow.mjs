@@ -13,7 +13,7 @@
  *   2. a complete 7-point match from endgame fixtures: 7 × (roll → bear off),
  *      Next game ×6, match win, New match reset;
  *   3. keyboard bear-off (B) and match-over overlay via the backgammon fixture;
- *   4. corrupt-save fallback (notice shown, no resume card, no crash);
+ *   4. corrupt legacy-save fallback (notice shown, no table offered, no crash);
  *   5. casual-computer mode: human move → bot replies via real wasm moves.
  *
  * Usage:
@@ -101,7 +101,12 @@ async function state(page) {
       moveLabels: [...document.querySelectorAll('[data-testid^="move-option-"]')].map(
         (b) => b.getAttribute('aria-label') ?? b.textContent?.trim(),
       ),
-      resumeCards: document.querySelectorAll('[data-testid="resume-card"]').length,
+      tables: [...document.querySelectorAll('[data-testid="table-item"]')].map((item) => ({
+        id: item.getAttribute('data-table-id'),
+        names: item.getAttribute('data-player-names'),
+        active: item.getAttribute('data-active'),
+        phase: item.querySelector('[data-testid="table-phase"]')?.textContent?.trim() ?? '',
+      })),
       recent: text('[data-testid="recent-moves"]'),
     };
   });
@@ -182,15 +187,20 @@ async function waitForState(page, predicate, timeout = 4000) {
   check(s.offerDisabled === false, 'double is offered before the roll');
   check(s.pips?.[0] === '158 PIP', 'both dice were consumed (158 PIP)', s.pips?.[0]);
 
-  // Save/resume via the browser's localStorage adapter.
-  await page.goto(`${APP_URL}/#/lobby`, { waitUntil: 'domcontentloaded' });
+  // Save/resume via the Lobby "Local tables" list. Navigate in-app (hash only)
+  // so the live table stays in memory and is marked "At table" like the real
+  // Lobby nav does; a full reload is covered in ui-followup.mjs.
+  await page.evaluate(() => {
+    window.location.hash = '#/lobby';
+  });
   await page.waitForSelector('[data-testid="lobby-screen"]');
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(450);
   s = await state(page);
-  check(s.resumeCards === 1, 'lobby offers Resume match');
-  const resumeText = await page.locator('[data-testid="resume-card"]').innerText();
-  check(/Marcus K\. to roll/.test(resumeText), 'resume card shows the saved turn', resumeText.replace(/\s+/g, ' ').slice(0, 120));
-  await domClick(page, '[data-testid="resume-match"]');
+  check(s.tables.length === 1, 'Local tables lists the in-progress table', String(s.tables.length));
+  check(s.tables[0]?.names === 'Elena V. vs Marcus K.', 'table row shows the captured names', s.tables[0]?.names);
+  check(s.tables[0]?.active === 'true', 'live table is marked At table', s.tables[0]?.active);
+  check(/Marcus K\. to roll/.test(s.tables[0]?.phase ?? ''), 'table row shows the saved turn', s.tables[0]?.phase);
+  await page.locator('[data-testid="table-item"] [data-testid="open-table"]').first().click();
   await page.waitForSelector('[data-testid="board-scene"][data-board-ready="true"]', { timeout: 60000 });
   await page.waitForTimeout(500);
   s = await state(page);
@@ -309,9 +319,9 @@ async function waitForState(page, predicate, timeout = 4000) {
     [...document.querySelectorAll('[role="alert"], .notice')].map((el) => el.textContent?.trim() ?? '').filter(Boolean),
   );
   check(notices.some((t) => /discarded/i.test(t)), 'corrupt save produces a visible notice', notices.join(' | ').slice(0, 140));
-  check((await page.locator('[data-testid="resume-card"]').count()) === 0, 'corrupt save is not offered for resume');
+  check((await page.locator('[data-testid="table-item"]').count()) === 0, 'corrupt legacy save is not offered as a table');
   const stored = await page.evaluate(() => localStorage.getItem('tavla3d.save.v1'));
-  check(stored === null || stored.length < 10, 'corrupt payload was cleared', String(stored)?.slice(0, 40));
+  check(stored === null || stored.length < 10, 'corrupt legacy payload was cleared', String(stored)?.slice(0, 40));
   await context.close();
 }
 
