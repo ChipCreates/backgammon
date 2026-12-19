@@ -1,0 +1,53 @@
+{
+  "id": "opening-higher-plays-both",
+  "rule": "9",
+  "description": "Opening roll: white rolled 6, black rolled 3; white (higher) goes first and plays BOTH dice just rolled, 6-3 \u2014 not 6-6.",
+  "position": {
+    "points": [
+      -2,
+      0,
+      0,
+      0,
+      0,
+      5,
+      0,
+      3,
+      0,
+      0,
+      0,
+      -5,
+      5,
+      0,
+      0,
+      0,
+      -3,
+      0,
+      -5,
+      0,
+      0,
+      0,
+      0,
+      2
+    ],
+    "bar_white": 0,
+    "bar_black": 0,
+    "off_white": 0,
+    "off_black": 0,
+    "cube": 1,
+    "cube_owner": null,
+    "to_move": "white"
+  },
+  "dice": [
+    6,
+    3
+  ],
+  "expect": {
+    "kind": "opening",
+    "first": "white",
+    "dice": [
+      6,
+      3
+    ]
+  },
+  "note": "Each side rolls one die (white 6, black 3). The higher roller (white) goes first and plays both dice just rolled as the first move: 6-3. bkgm.com FAQ: the first player 'play[s] the two numbers just rolled on their first turn' and 'never has doubles on their first turn because ties on the first roll are always broken.' Ties re-roll, so the first turn is never a double."
+}

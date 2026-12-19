@@ -1,0 +1,82 @@
+{
+  "id": "doubles-partial-play",
+  "rule": "5.2",
+  "description": "Doubles 3,3 with partial play: only 24->21 and 13->10 are legal; 21->18 and 10->7 are blocked by 2 black each, so 2 of 4 moves is maximal.",
+  "position": {
+    "points": [
+      -11,
+      0,
+      0,
+      0,
+      0,
+      0,
+      -2,
+      0,
+      0,
+      0,
+      0,
+      0,
+      14,
+      0,
+      0,
+      0,
+      0,
+      -2,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+    ],
+    "bar_white": 0,
+    "bar_black": 0,
+    "off_white": 0,
+    "off_black": 0,
+    "cube": 1,
+    "cube_owner": null,
+    "to_move": "white"
+  },
+  "dice": [
+    3,
+    3
+  ],
+  "expect": {
+    "kind": "assertions",
+    "assertions": [
+      {
+        "move": {
+          "from": 24,
+          "to": 21,
+          "die": 3
+        },
+        "legal": true
+      },
+      {
+        "move": {
+          "from": 13,
+          "to": 10,
+          "die": 3
+        },
+        "legal": true
+      },
+      {
+        "move": {
+          "from": 21,
+          "to": 18,
+          "die": 3
+        },
+        "legal": false
+      },
+      {
+        "move": {
+          "from": 10,
+          "to": 7,
+          "die": 3
+        },
+        "legal": false
+      }
+    ]
+  },
+  "note": "Doubles 3,3, partial play. 24->21 and 13->10 are legal (destinations empty); 21->18 and 10->7 are each blocked by 2 black checkers. After those two moves no further move is legal, so the maximal play uses 2 of the 4 moves. rules.md S5.2: on doubles the player must play as many of the four moves as legally possible."
+}

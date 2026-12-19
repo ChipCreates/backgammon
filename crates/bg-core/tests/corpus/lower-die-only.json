@@ -1,0 +1,82 @@
+{
+  "id": "lower-die-only",
+  "rule": "5.2",
+  "description": "Die 4 is unplayable (24->20 and 13->9 each blocked by 2 black); die 3 is playable (24->21, 13->10). No sequence uses both dice, so the lower die must be played.",
+  "position": {
+    "points": [
+      -7,
+      0,
+      0,
+      0,
+      0,
+      -2,
+      0,
+      0,
+      -2,
+      0,
+      0,
+      0,
+      14,
+      0,
+      0,
+      0,
+      -2,
+      0,
+      0,
+      -2,
+      0,
+      0,
+      0,
+      1
+    ],
+    "bar_white": 0,
+    "bar_black": 0,
+    "off_white": 0,
+    "off_black": 0,
+    "cube": 1,
+    "cube_owner": null,
+    "to_move": "white"
+  },
+  "dice": [
+    3,
+    4
+  ],
+  "expect": {
+    "kind": "assertions",
+    "assertions": [
+      {
+        "move": {
+          "from": 24,
+          "to": 20,
+          "die": 4
+        },
+        "legal": false
+      },
+      {
+        "move": {
+          "from": 13,
+          "to": 9,
+          "die": 4
+        },
+        "legal": false
+      },
+      {
+        "move": {
+          "from": 24,
+          "to": 21,
+          "die": 3
+        },
+        "legal": true
+      },
+      {
+        "move": {
+          "from": 13,
+          "to": 10,
+          "die": 3
+        },
+        "legal": true
+      }
+    ]
+  },
+  "note": "Die 4 is unplayable alone: 24->20 and 13->9 each have 2 black checkers. Die 3 is playable: 24->21 and 13->10 (both empty). After either die-3 move, die 4 remains unplayable: 21->17 and 10->6 each have 2 black checkers, and 24/13 no longer hold the moved checker. No sequence uses both dice, so maximal dice used = 1, and it is the LOWER die: rules.md S5.2 requires playing the lower die when only it is individually playable."
+}

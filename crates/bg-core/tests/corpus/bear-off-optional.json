@@ -1,0 +1,65 @@
+{
+  "id": "bear-off-optional",
+  "rule": "6.2",
+  "description": "White home {1:13, 5:1, 6:1}. Die 5 may bear point 5 exactly OR be played as the internal move 6->1; both are legal, so bearing off is not mandatory.",
+  "position": {
+    "points": [
+      13,
+      0,
+      0,
+      0,
+      1,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      -15
+    ],
+    "bar_white": 0,
+    "bar_black": 0,
+    "off_white": 0,
+    "off_black": 0,
+    "cube": 1,
+    "cube_owner": null,
+    "to_move": "white"
+  },
+  "dice": [
+    5,
+    2
+  ],
+  "expect": {
+    "kind": "assertions",
+    "assertions": [
+      {
+        "bear_off": {
+          "from": 5,
+          "die": 5
+        },
+        "legal": true
+      },
+      {
+        "move": {
+          "from": 6,
+          "to": 1,
+          "die": 5
+        },
+        "legal": true
+      }
+    ]
+  },
+  "note": "Die 5 bears point 5 exactly (need(5)=5). The same die 5 may instead be played as the internal home-board move 6->1 (white moves 24->1, so 6-5=1, landing on white's own stack on point 1). Both legal => bearing off is optional (rules.md S6.2; bkgm.com: 'under no obligation to bear off if he can make an otherwise legal move')."
+}

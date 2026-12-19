@@ -1,0 +1,48 @@
+{
+  "id": "score-gammon-cube",
+  "rule": "8",
+  "description": "Gammon at cube 2: white borne off all 15, black borne off none; multiplier 2 x cube 2 = 4 points.",
+  "position": {
+    "points": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      -15,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "bar_white": 0,
+    "bar_black": 0,
+    "off_white": 15,
+    "off_black": 0,
+    "cube": 2,
+    "cube_owner": "black",
+    "to_move": "white"
+  },
+  "dice": null,
+  "expect": {
+    "kind": "score",
+    "winner": "white",
+    "multiplier": 2,
+    "cube": 2
+  },
+  "note": "Same position as score-gammon (white borne off all 15; black has borne off none and has no checker on the bar or in white's home) but cube = 2, owned by black (black accepted white's double). Point score = multiplier x cube = 2 x 2 = 4 (rules.md S8; gammon scored unconditionally per S10)."
+}

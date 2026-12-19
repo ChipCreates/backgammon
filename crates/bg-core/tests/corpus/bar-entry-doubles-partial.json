@@ -1,0 +1,74 @@
+{
+  "id": "bar-entry-doubles-partial",
+  "rule": "4",
+  "description": "White bar checker on doubles 6,6: the entry 25-6=19 is legal, but no follow-up move is legal, so only 1 of the 4 moves can be played.",
+  "position": {
+    "points": [
+      -11,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      -2,
+      0,
+      0,
+      0,
+      0,
+      -2,
+      14,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "bar_white": 1,
+    "bar_black": 0,
+    "off_white": 0,
+    "off_black": 0,
+    "cube": 1,
+    "cube_owner": null,
+    "to_move": "white"
+  },
+  "dice": [
+    6,
+    6
+  ],
+  "expect": {
+    "kind": "assertions",
+    "assertions": [
+      {
+        "move": {
+          "from": "bar",
+          "to": 19,
+          "die": 6
+        },
+        "legal": true
+      },
+      {
+        "move": {
+          "from": 14,
+          "to": 8,
+          "die": 6
+        },
+        "legal": false
+      },
+      {
+        "move": {
+          "from": 19,
+          "to": 13,
+          "die": 6
+        },
+        "legal": false
+      }
+    ]
+  },
+  "note": "Doubles 6,6 with a white bar checker. Entry: 25-6 = 19; black has 0 checkers on 19, so the entry is legal. After the entry no further move is legal: 14->8 is blocked by 2 black checkers on 8, and 19->13 is blocked by 2 black checkers on 13. Maximal play is 1 of the 4 moves \u2014 the bar entry alone (rules.md S4 + S5.2)."
+}

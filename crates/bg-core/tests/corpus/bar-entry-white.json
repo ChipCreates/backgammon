@@ -1,0 +1,74 @@
+{
+  "id": "bar-entry-white",
+  "rule": "4",
+  "description": "White bar checker re-enters black's home board: die d -> point 25-d. Die 3 -> 22, die 5 -> 20; both open, so both entries are legal.",
+  "position": {
+    "points": [
+      -15,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      13,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "bar_white": 1,
+    "bar_black": 0,
+    "off_white": 0,
+    "off_black": 0,
+    "cube": 1,
+    "cube_owner": null,
+    "to_move": "white"
+  },
+  "dice": [
+    3,
+    5
+  ],
+  "expect": {
+    "kind": "assertions",
+    "assertions": [
+      {
+        "move": {
+          "from": "bar",
+          "to": 22,
+          "die": 3
+        },
+        "legal": true
+      },
+      {
+        "move": {
+          "from": "bar",
+          "to": 20,
+          "die": 5
+        },
+        "legal": true
+      },
+      {
+        "move": {
+          "from": 10,
+          "to": 7,
+          "die": 3
+        },
+        "legal": false
+      }
+    ]
+  },
+  "note": "White re-enters into black's home board (points 19..24) with die d -> point 25-d: die 3 -> 22, die 5 -> 20. Black has no checkers on 22 or 20, so both entries are legal. The point move 10->7 is illegal while the bar is not empty (rules.md S4). Mirror of bar-entry-black; resolves the dangling S4 citation."
+}

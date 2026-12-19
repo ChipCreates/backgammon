@@ -1,0 +1,48 @@
+{
+  "id": "score-backgammon-cube",
+  "rule": "8",
+  "description": "Backgammon at cube 4: white borne off all 15, black borne off none with a checker on the bar; multiplier 3 x cube 4 = 12 points.",
+  "position": {
+    "points": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      -14,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "bar_white": 0,
+    "bar_black": 1,
+    "off_white": 15,
+    "off_black": 0,
+    "cube": 4,
+    "cube_owner": "white",
+    "to_move": "white"
+  },
+  "dice": null,
+  "expect": {
+    "kind": "score",
+    "winner": "white",
+    "multiplier": 3,
+    "cube": 4
+  },
+  "note": "Same position as score-backgammon (white borne off all 15; black borne off none and has a black checker on the bar) but cube = 4, owned by white. Point score = multiplier x cube = 3 x 4 = 12 (rules.md S8)."
+}

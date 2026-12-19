@@ -1,0 +1,64 @@
+{
+  "id": "bear-off-after-some-off",
+  "rule": "6",
+  "description": "off_white=4; the 11 remaining white checkers are all in the home board (points 3 and 5). Die 6 bears the farthest (point 5) even though fewer than 15 checkers are in home.",
+  "position": {
+    "points": [
+      0,
+      0,
+      6,
+      0,
+      5,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      -15
+    ],
+    "bar_white": 0,
+    "bar_black": 0,
+    "off_white": 4,
+    "off_black": 0,
+    "cube": 1,
+    "cube_owner": null,
+    "to_move": "white"
+  },
+  "dice": [
+    6,
+    2
+  ],
+  "expect": {
+    "kind": "assertions",
+    "assertions": [
+      {
+        "bear_off": {
+          "from": 5,
+          "die": 6
+        },
+        "legal": true
+      },
+      {
+        "bear_off": {
+          "from": 3,
+          "die": 6
+        },
+        "legal": false
+      }
+    ]
+  },
+  "note": "off_white=4, so only 11 white checkers remain on the board, all in the home board (points 3 and 5); bar empty. Die 6 has no exact match (needs are 3 and 5) and exceeds both, so it bears the farthest occupied home point (5); the nearer point 3 may not be borne with an oversized die. Bear-off is legal though fewer than 15 are in home: the precondition is on the *active* checkers (rules.md S6)."
+}

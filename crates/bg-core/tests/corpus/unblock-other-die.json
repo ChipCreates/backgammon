@@ -1,0 +1,93 @@
+{
+  "id": "unblock-other-die",
+  "rule": "5.1",
+  "description": "S5.1 is evaluated over the full sequence space: a two-die sequence exists (hit with die 2, continue with die 3), so both dice must be played even though the hit itself is optional.",
+  "position": {
+    "points": [
+      -14,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      14,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      -1,
+      0,
+      1
+    ],
+    "bar_white": 0,
+    "bar_black": 0,
+    "off_white": 0,
+    "off_black": 0,
+    "cube": 1,
+    "cube_owner": null,
+    "to_move": "white"
+  },
+  "dice": [
+    2,
+    3
+  ],
+  "expect": {
+    "kind": "assertions",
+    "assertions": [
+      {
+        "require": "both_dice"
+      },
+      {
+        "move": {
+          "from": 24,
+          "to": 22,
+          "die": 2
+        },
+        "legal": true
+      },
+      {
+        "hit": {
+          "from": 24,
+          "to": 22,
+          "die": 2
+        },
+        "hits": true
+      },
+      {
+        "move": {
+          "from": 22,
+          "to": 19,
+          "die": 3
+        },
+        "legal": true
+      },
+      {
+        "move": {
+          "from": 24,
+          "to": 21,
+          "die": 3
+        },
+        "legal": true
+      },
+      {
+        "move": {
+          "from": 21,
+          "to": 19,
+          "die": 2
+        },
+        "legal": true
+      }
+    ]
+  },
+  "note": "Honest scope: a literal 'one die unblocks the other' (a blocked destination becoming legal) is IMPOSSIBLE under S3 \u2014 a point is blocked only by >=2 opposing checkers, and those can be removed only by a hit, which requires exactly 1 opposing checker. What this case pins is the genuine S5.1 principle: playability is evaluated over the full sequence space, not each die in isolation. A two-die sequence exists \u2014 24->22 (die 2, hit) then 22->19 (die 3 continues the hit checker), or 24->21 (die 3) then 21->19 (die 2) \u2014 so both dice must be used, even though the hit itself is optional (S3.1)."
+}

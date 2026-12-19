@@ -1,0 +1,85 @@
+{
+  "id": "doubles-play-both",
+  "rule": "5.1",
+  "description": "Doubles 3,3: all four moves of the double are legal (24->21, 13->10, 10->7, 7->4), so all four must be played.",
+  "position": {
+    "points": [
+      -15,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      14,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+    ],
+    "bar_white": 0,
+    "bar_black": 0,
+    "off_white": 0,
+    "off_black": 0,
+    "cube": 1,
+    "cube_owner": null,
+    "to_move": "white"
+  },
+  "dice": [
+    3,
+    3
+  ],
+  "expect": {
+    "kind": "assertions",
+    "assertions": [
+      {
+        "require": "both_dice"
+      },
+      {
+        "move": {
+          "from": 24,
+          "to": 21,
+          "die": 3
+        },
+        "legal": true
+      },
+      {
+        "move": {
+          "from": 13,
+          "to": 10,
+          "die": 3
+        },
+        "legal": true
+      },
+      {
+        "move": {
+          "from": 10,
+          "to": 7,
+          "die": 3
+        },
+        "legal": true
+      },
+      {
+        "move": {
+          "from": 7,
+          "to": 4,
+          "die": 3
+        },
+        "legal": true
+      }
+    ]
+  },
+  "note": "Doubles 3,3. All four moves are legal: 24->21, 13->10, 10->7, 7->4 (destinations 21, 10, 7, 4 hold no black checkers; white moves 24->1). No bear-off (white is not all in home). rules.md S5.2: on doubles the player must play as many of the four moves as legally possible \u2014 here all four. require('both_dice') on doubles means the full four-move play. Resolves the dangling S5 citation."
+}
