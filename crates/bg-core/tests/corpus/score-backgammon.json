@@ -1,0 +1,47 @@
+{
+  "id": "score-backgammon",
+  "rule": "8",
+  "description": "White borne off all 15; black has borne off none and has a checker on the bar -> backgammon, multiplier 3.",
+  "position": {
+    "points": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      -14,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "bar_white": 0,
+    "bar_black": 1,
+    "off_white": 15,
+    "off_black": 0,
+    "cube": 1,
+    "cube_owner": null,
+    "to_move": "white"
+  },
+  "dice": null,
+  "expect": {
+    "kind": "score",
+    "winner": "white",
+    "multiplier": 3,
+    "cube": 1
+  }
+}

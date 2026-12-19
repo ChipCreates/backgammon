@@ -1,0 +1,47 @@
+{
+  "id": "no-legal-move-pass",
+  "rule": "5.3",
+  "description": "White stacks all 15 on point 10; black has 2 on 7 and 2 on 6, blocking dice 3 and 4; white passes.",
+  "position": {
+    "points": [
+      -11,
+      0,
+      0,
+      0,
+      0,
+      -2,
+      -2,
+      0,
+      0,
+      15,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "bar_white": 0,
+    "bar_black": 0,
+    "off_white": 0,
+    "off_black": 0,
+    "cube": 1,
+    "cube_owner": null,
+    "to_move": "white"
+  },
+  "dice": [
+    3,
+    4
+  ],
+  "expect": {
+    "kind": "no_moves"
+  }
+}

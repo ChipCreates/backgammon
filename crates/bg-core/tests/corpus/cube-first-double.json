@@ -1,0 +1,46 @@
+{
+  "id": "cube-first-double",
+  "rule": "7",
+  "description": "Cube at 1, unowned; the player to move may offer a double.",
+  "position": {
+    "points": [
+      -2,
+      0,
+      0,
+      0,
+      0,
+      5,
+      0,
+      3,
+      0,
+      0,
+      0,
+      -5,
+      5,
+      0,
+      0,
+      0,
+      -3,
+      0,
+      -5,
+      0,
+      0,
+      0,
+      0,
+      2
+    ],
+    "bar_white": 0,
+    "bar_black": 0,
+    "off_white": 0,
+    "off_black": 0,
+    "cube": 1,
+    "cube_owner": null,
+    "to_move": "white"
+  },
+  "dice": null,
+  "expect": {
+    "kind": "cube",
+    "action": "double",
+    "allowed": true
+  }
+}

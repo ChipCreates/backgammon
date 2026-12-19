@@ -1,0 +1,56 @@
+{
+  "id": "bear-off-requires-all-home",
+  "rule": "6",
+  "description": "White has a checker outside the home board, so no bear-off is legal even with a matching die.",
+  "position": {
+    "points": [
+      9,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      5,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      -15
+    ],
+    "bar_white": 0,
+    "bar_black": 0,
+    "off_white": 0,
+    "off_black": 0,
+    "cube": 1,
+    "cube_owner": null,
+    "to_move": "white"
+  },
+  "dice": [
+    6,
+    2
+  ],
+  "expect": {
+    "kind": "assertions",
+    "assertions": [
+      {
+        "bear_off": {
+          "from": 6,
+          "die": 6
+        },
+        "legal": false
+      }
+    ]
+  }
+}

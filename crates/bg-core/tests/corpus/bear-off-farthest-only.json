@@ -1,0 +1,70 @@
+{
+  "id": "bear-off-farthest-only",
+  "rule": "6.1",
+  "description": "All white home on {1,4}; die 5 exceeds every need so point 4 (not 1) is borne; die 3 is below the farthest need (4) and bears nothing.",
+  "position": {
+    "points": [
+      12,
+      0,
+      0,
+      3,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      -15
+    ],
+    "bar_white": 0,
+    "bar_black": 0,
+    "off_white": 0,
+    "off_black": 0,
+    "cube": 1,
+    "cube_owner": null,
+    "to_move": "white"
+  },
+  "dice": [
+    5,
+    3
+  ],
+  "expect": {
+    "kind": "assertions",
+    "assertions": [
+      {
+        "bear_off": {
+          "from": 4,
+          "die": 5
+        },
+        "legal": true
+      },
+      {
+        "bear_off": {
+          "from": 1,
+          "die": 5
+        },
+        "legal": false
+      },
+      {
+        "bear_off": {
+          "from": 4,
+          "die": 3
+        },
+        "legal": false
+      }
+    ]
+  }
+}

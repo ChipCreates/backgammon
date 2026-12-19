@@ -1,0 +1,47 @@
+{
+  "id": "score-backgammon-not-when-loser-borne-off",
+  "rule": "8",
+  "description": "White borne off all 15; black has borne off one checker, so even with a black checker on the bar this is a single win, not a backgammon.",
+  "position": {
+    "points": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      -12,
+      0,
+      0,
+      0,
+      0,
+      -1
+    ],
+    "bar_white": 0,
+    "bar_black": 1,
+    "off_white": 15,
+    "off_black": 1,
+    "cube": 1,
+    "cube_owner": null,
+    "to_move": "white"
+  },
+  "dice": null,
+  "expect": {
+    "kind": "score",
+    "winner": "white",
+    "multiplier": 1,
+    "cube": 1
+  }
+}

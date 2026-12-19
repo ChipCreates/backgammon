@@ -1,0 +1,73 @@
+{
+  "id": "bar-entry-black",
+  "rule": "4",
+  "description": "Black re-enters into white's home 1-6 with die d -> point d.",
+  "position": {
+    "points": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      -1,
+      0,
+      0,
+      0,
+      0,
+      -13,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      15
+    ],
+    "bar_white": 0,
+    "bar_black": 1,
+    "off_white": 0,
+    "off_black": 0,
+    "cube": 1,
+    "cube_owner": null,
+    "to_move": "black"
+  },
+  "dice": [
+    2,
+    4
+  ],
+  "expect": {
+    "kind": "assertions",
+    "assertions": [
+      {
+        "move": {
+          "from": "bar",
+          "to": 2,
+          "die": 2
+        },
+        "legal": true
+      },
+      {
+        "move": {
+          "from": "bar",
+          "to": 4,
+          "die": 4
+        },
+        "legal": true
+      },
+      {
+        "move": {
+          "from": 12,
+          "to": 14,
+          "die": 2
+        },
+        "legal": false
+      }
+    ]
+  }
+}

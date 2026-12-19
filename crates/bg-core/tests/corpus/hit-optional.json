@@ -1,0 +1,81 @@
+{
+  "id": "hit-optional",
+  "rule": "3.1",
+  "description": "With die 2 white may hit the blot on 7 (9->7) or play a non-hit (10->8); both are legal, so hitting is a choice, not forced.",
+  "position": {
+    "points": [
+      0,
+      0,
+      -14,
+      0,
+      0,
+      0,
+      -1,
+      0,
+      1,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      13,
+      0,
+      0,
+      0,
+      0
+    ],
+    "bar_white": 0,
+    "bar_black": 0,
+    "off_white": 0,
+    "off_black": 0,
+    "cube": 1,
+    "cube_owner": null,
+    "to_move": "white"
+  },
+  "dice": [
+    2,
+    4
+  ],
+  "expect": {
+    "kind": "assertions",
+    "assertions": [
+      {
+        "move": {
+          "from": 9,
+          "to": 7,
+          "die": 2
+        },
+        "legal": true
+      },
+      {
+        "hit": {
+          "from": 9,
+          "to": 7,
+          "die": 2
+        },
+        "hits": true
+      },
+      {
+        "move": {
+          "from": 10,
+          "to": 8,
+          "die": 2
+        },
+        "legal": true
+      },
+      {
+        "hit": {
+          "from": 10,
+          "to": 8,
+          "die": 2
+        },
+        "hits": false
+      }
+    ]
+  }
+}

@@ -1,0 +1,69 @@
+{
+  "id": "must-play-higher-die",
+  "rule": "5.2",
+  "description": "Black 2 on 7 blocks die 3; only die 4 (10->6) is playable, so the higher die must be played.",
+  "position": {
+    "points": [
+      0,
+      0,
+      -13,
+      0,
+      0,
+      0,
+      -2,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      14,
+      0,
+      0,
+      0,
+      0
+    ],
+    "bar_white": 0,
+    "bar_black": 0,
+    "off_white": 0,
+    "off_black": 0,
+    "cube": 1,
+    "cube_owner": null,
+    "to_move": "white"
+  },
+  "dice": [
+    3,
+    4
+  ],
+  "expect": {
+    "kind": "assertions",
+    "assertions": [
+      {
+        "require": "higher_die",
+        "die": 4
+      },
+      {
+        "move": {
+          "from": 10,
+          "to": 7,
+          "die": 3
+        },
+        "legal": false
+      },
+      {
+        "move": {
+          "from": 10,
+          "to": 6,
+          "die": 4
+        },
+        "legal": true
+      }
+    ]
+  }
+}

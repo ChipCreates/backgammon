@@ -1,0 +1,46 @@
+{
+  "id": "cube-decline-scores",
+  "rule": "7",
+  "description": "White offers a double at cube 2; if black declines, white wins the game at the pre-double cube value (2).",
+  "position": {
+    "points": [
+      -2,
+      0,
+      0,
+      0,
+      0,
+      5,
+      0,
+      3,
+      0,
+      0,
+      0,
+      -5,
+      5,
+      0,
+      0,
+      0,
+      -3,
+      0,
+      -5,
+      0,
+      0,
+      0,
+      0,
+      2
+    ],
+    "bar_white": 0,
+    "bar_black": 0,
+    "off_white": 0,
+    "off_black": 0,
+    "cube": 2,
+    "cube_owner": "white",
+    "to_move": "white"
+  },
+  "dice": null,
+  "expect": {
+    "kind": "cube_decline",
+    "offerer": "white",
+    "wins_at_cube": 2
+  }
+}

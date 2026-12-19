@@ -1,0 +1,112 @@
+{
+  "id": "initial-position",
+  "rule": "2",
+  "description": "Standard start; white to move on 6-1.",
+  "position": {
+    "points": [
+      -2,
+      0,
+      0,
+      0,
+      0,
+      5,
+      0,
+      3,
+      0,
+      0,
+      0,
+      -5,
+      5,
+      0,
+      0,
+      0,
+      -3,
+      0,
+      -5,
+      0,
+      0,
+      0,
+      0,
+      2
+    ],
+    "bar_white": 0,
+    "bar_black": 0,
+    "off_white": 0,
+    "off_black": 0,
+    "cube": 1,
+    "cube_owner": null,
+    "to_move": "white"
+  },
+  "dice": [
+    6,
+    1
+  ],
+  "expect": {
+    "kind": "assertions",
+    "assertions": [
+      {
+        "move": {
+          "from": 24,
+          "to": 18,
+          "die": 6
+        },
+        "legal": true
+      },
+      {
+        "move": {
+          "from": 24,
+          "to": 23,
+          "die": 1
+        },
+        "legal": true
+      },
+      {
+        "move": {
+          "from": 13,
+          "to": 7,
+          "die": 6
+        },
+        "legal": true
+      },
+      {
+        "move": {
+          "from": 13,
+          "to": 12,
+          "die": 1
+        },
+        "legal": false
+      },
+      {
+        "move": {
+          "from": 8,
+          "to": 2,
+          "die": 6
+        },
+        "legal": true
+      },
+      {
+        "move": {
+          "from": 8,
+          "to": 7,
+          "die": 1
+        },
+        "legal": true
+      },
+      {
+        "move": {
+          "from": 6,
+          "to": 5,
+          "die": 1
+        },
+        "legal": true
+      },
+      {
+        "bear_off": {
+          "from": 6,
+          "die": 6
+        },
+        "legal": false
+      }
+    ]
+  }
+}

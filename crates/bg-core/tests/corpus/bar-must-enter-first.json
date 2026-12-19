@@ -1,0 +1,73 @@
+{
+  "id": "bar-must-enter-first",
+  "rule": "4",
+  "description": "White has a bar checker; only bar entries (25-die) are legal, point moves are forbidden until the bar is empty.",
+  "position": {
+    "points": [
+      -15,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      13,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "bar_white": 1,
+    "bar_black": 0,
+    "off_white": 0,
+    "off_black": 0,
+    "cube": 1,
+    "cube_owner": null,
+    "to_move": "white"
+  },
+  "dice": [
+    3,
+    5
+  ],
+  "expect": {
+    "kind": "assertions",
+    "assertions": [
+      {
+        "move": {
+          "from": "bar",
+          "to": 22,
+          "die": 3
+        },
+        "legal": true
+      },
+      {
+        "move": {
+          "from": "bar",
+          "to": 20,
+          "die": 5
+        },
+        "legal": true
+      },
+      {
+        "move": {
+          "from": 10,
+          "to": 7,
+          "die": 3
+        },
+        "legal": false
+      }
+    ]
+  }
+}

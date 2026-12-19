@@ -1,0 +1,68 @@
+{
+  "id": "must-play-both-dice",
+  "rule": "5.1",
+  "description": "White 24 with dice 1 and 2: both dice are playable, so both must be.",
+  "position": {
+    "points": [
+      -15,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      14,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+    ],
+    "bar_white": 0,
+    "bar_black": 0,
+    "off_white": 0,
+    "off_black": 0,
+    "cube": 1,
+    "cube_owner": null,
+    "to_move": "white"
+  },
+  "dice": [
+    1,
+    2
+  ],
+  "expect": {
+    "kind": "assertions",
+    "assertions": [
+      {
+        "require": "both_dice"
+      },
+      {
+        "move": {
+          "from": 24,
+          "to": 23,
+          "die": 1
+        },
+        "legal": true
+      },
+      {
+        "move": {
+          "from": 24,
+          "to": 22,
+          "die": 2
+        },
+        "legal": true
+      }
+    ]
+  }
+}

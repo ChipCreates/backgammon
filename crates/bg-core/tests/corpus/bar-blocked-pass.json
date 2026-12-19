@@ -1,0 +1,47 @@
+{
+  "id": "bar-blocked-pass",
+  "rule": "4",
+  "description": "White bar checker; black has 2 on every white entry point for dice 3 and 5 (points 22 and 20), so white has no legal move.",
+  "position": {
+    "points": [
+      -3,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      14,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      -2,
+      -2,
+      -2,
+      -2,
+      -2,
+      -2
+    ],
+    "bar_white": 1,
+    "bar_black": 0,
+    "off_white": 0,
+    "off_black": 0,
+    "cube": 1,
+    "cube_owner": null,
+    "to_move": "white"
+  },
+  "dice": [
+    3,
+    5
+  ],
+  "expect": {
+    "kind": "no_moves"
+  }
+}

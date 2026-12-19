@@ -1,0 +1,65 @@
+{
+  "id": "blocked-two",
+  "rule": "3",
+  "description": "Black has 2 on 7, so white 10->7 (die 3) is blocked; 12->9 is open.",
+  "position": {
+    "points": [
+      0,
+      0,
+      -13,
+      0,
+      0,
+      0,
+      -2,
+      0,
+      0,
+      1,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      13,
+      0,
+      0,
+      0,
+      0
+    ],
+    "bar_white": 0,
+    "bar_black": 0,
+    "off_white": 0,
+    "off_black": 0,
+    "cube": 1,
+    "cube_owner": null,
+    "to_move": "white"
+  },
+  "dice": [
+    3,
+    5
+  ],
+  "expect": {
+    "kind": "assertions",
+    "assertions": [
+      {
+        "move": {
+          "from": 10,
+          "to": 7,
+          "die": 3
+        },
+        "legal": false
+      },
+      {
+        "move": {
+          "from": 12,
+          "to": 9,
+          "die": 3
+        },
+        "legal": true
+      }
+    ]
+  }
+}

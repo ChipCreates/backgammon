@@ -1,0 +1,46 @@
+{
+  "id": "cube-redouble-only-owner",
+  "rule": "7",
+  "description": "Cube at 2 owned by black; white (to move) is not the owner and may not double.",
+  "position": {
+    "points": [
+      -2,
+      0,
+      0,
+      0,
+      0,
+      5,
+      0,
+      3,
+      0,
+      0,
+      0,
+      -5,
+      5,
+      0,
+      0,
+      0,
+      -3,
+      0,
+      -5,
+      0,
+      0,
+      0,
+      0,
+      2
+    ],
+    "bar_white": 0,
+    "bar_black": 0,
+    "off_white": 0,
+    "off_black": 0,
+    "cube": 2,
+    "cube_owner": "black",
+    "to_move": "white"
+  },
+  "dice": null,
+  "expect": {
+    "kind": "cube",
+    "action": "double",
+    "allowed": false
+  }
+}

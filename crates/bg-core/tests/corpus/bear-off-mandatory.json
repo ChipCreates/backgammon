@@ -1,0 +1,59 @@
+{
+  "id": "bear-off-mandatory",
+  "rule": "6.2",
+  "description": "All white home; with die 6 the checker on 6 must be borne (the die cannot be spent on an internal move).",
+  "position": {
+    "points": [
+      14,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      -15
+    ],
+    "bar_white": 0,
+    "bar_black": 0,
+    "off_white": 0,
+    "off_black": 0,
+    "cube": 1,
+    "cube_owner": null,
+    "to_move": "white"
+  },
+  "dice": [
+    6,
+    1
+  ],
+  "expect": {
+    "kind": "assertions",
+    "assertions": [
+      {
+        "require": "must_bear_off"
+      },
+      {
+        "bear_off": {
+          "from": 6,
+          "die": 6
+        },
+        "legal": true
+      }
+    ]
+  }
+}

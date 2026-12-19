@@ -1,0 +1,63 @@
+{
+  "id": "bear-off-exact",
+  "rule": "6.1",
+  "description": "All white home; die 6 bears the checker on point 6 exactly.",
+  "position": {
+    "points": [
+      14,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      -15
+    ],
+    "bar_white": 0,
+    "bar_black": 0,
+    "off_white": 0,
+    "off_black": 0,
+    "cube": 1,
+    "cube_owner": null,
+    "to_move": "white"
+  },
+  "dice": [
+    6,
+    3
+  ],
+  "expect": {
+    "kind": "assertions",
+    "assertions": [
+      {
+        "bear_off": {
+          "from": 6,
+          "die": 6
+        },
+        "legal": true
+      },
+      {
+        "bear_off": {
+          "from": 1,
+          "die": 6
+        },
+        "legal": false
+      }
+    ]
+  }
+}
