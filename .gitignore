@@ -5,10 +5,11 @@
 dist/
 node_modules/
 
-# Asset pipeline intermediates (Task B).
-# Originals live in assets/raw/ and are NOT recoverable from git —
-# assets/MANIFEST.tsv is the committed integrity record for them.
-/assets/raw/
+# Asset pipeline.
+# assets/raw/ (originals) IS committed for recoverability — see ADR 0006.
+# This supersedes the ".rules" section 11 gitignore clause.
+# src/ masters and _review/ crops are deterministically regenerable
+# via `just assets` and stay ignored.
 /assets/src/
 /assets/_review/
 
