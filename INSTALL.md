@@ -59,7 +59,7 @@ npm run build:pwa      # base path /backgammon/, manifest + precaching service w
 npm run preview:pwa    # http://localhost:4173/backgammon/
 ```
 
-The service worker precaches the app shell, wasm, fonts, icons and the full 3D asset set, so the PWA loads offline after the first visit. The PWA build is separate from the default build, which keeps the relative base path that Tauri needs.
+The service worker precaches the app shell, wasm, fonts and icons. The 3D models, textures and lightmap are cached at runtime when the table first loads; after a visit that opens the table, the PWA works fully offline. The PWA build is separate from the default build, which keeps the relative base path that Tauri needs.
 
 ## Linux desktop (Tauri 2)
 

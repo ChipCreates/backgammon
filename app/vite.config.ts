@@ -61,8 +61,25 @@ export default defineConfig(({ mode }) => {
                 ],
               },
               workbox: {
+                // Precache the installable shell, wasm and fonts. Large 3D assets
+                // are cached at runtime on first use; a visit that opens the table
+                // fills the cache for offline play afterwards.
                 globPatterns: [
-                  '**/*.{js,css,html,png,svg,ico,webp,jpg,jpeg,woff2,woff,ttf,wasm,glb,hdr,json}',
+                  '**/*.{js,css,html,png,svg,ico,woff2,woff,ttf,wasm,json}',
+                ],
+                globIgnores: ['3d/**'],
+                runtimeCaching: [
+                  {
+                    // Bump this cache name when 3D assets change so stale
+                    // meshes/textures are not served after a deployment.
+                    urlPattern: /\/3d\//,
+                    handler: 'CacheFirst',
+                    options: {
+                      cacheName: 'tabula-3d-v1',
+                      cacheableResponse: { statuses: [0, 200] },
+                      expiration: { maxEntries: 80, maxAgeSeconds: 60 * 60 * 24 * 365 },
+                    },
+                  },
                 ],
                 maximumFileSizeToCacheInBytes: 64 * 1024 * 1024,
                 cleanupOutdatedCaches: true,
