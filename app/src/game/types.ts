@@ -85,6 +85,18 @@ export type CameraPreset = 'iso' | 'top' | 'low';
 
 export type GameOverReason = 'bearoff' | 'decline';
 
+/** One evaluated turn for the post-game move review. */
+export interface TurnReview {
+  turnNo: number;
+  player: Player;
+  /** Tokens actually played, and the engine's preferred play. */
+  actual: string;
+  best: string;
+  /** Static-evaluation drop (best minus actual); larger is worse. */
+  loss: number;
+  blunder: boolean;
+}
+
 export type Route =
   | 'lobby'
   | 'table'

@@ -570,6 +570,34 @@ describe('QA fixtures (?fixture= seam) with the real engine', () => {
     c.dispose();
   });
 
+  it('offers an optional engine hint without changing state', () => {
+    const c = hotseat(5, SEED);
+    c.rollOpening();
+    const before = JSON.stringify(c.getView());
+    const hint = c.hint();
+    expect(hint).not.toBeNull();
+    expect(hint?.length ?? 0).toBeGreaterThan(0);
+    expect(JSON.stringify(c.getView())).toBe(before);
+    c.dispose();
+  });
+
+  it('builds a post-game move review with blunder flags', () => {
+    const c = TableController.create({ mode: 'hotseat', target: 7, seed: SEED, fixture: 'endgame-single' });
+    c.roll();
+    const offMove = c.getView().legalMoves.find((m) => m.to.kind === 'off') as Move;
+    expect(c.move(offMove)).toBe(true);
+    const over = c.getView();
+    expect(over.review).toHaveLength(1);
+    expect(over.review?.[0]).toMatchObject({ turnNo: 1, player: 'white', blunder: false });
+    expect(over.review?.[0]?.best.length ?? 0).toBeGreaterThan(0);
+    const save = sanitizeSave(c.toSave(DEFAULT_SETTINGS));
+    expect(save).not.toBeNull();
+    const restored = TableController.restore(save as NonNullable<typeof save>);
+    expect(restored.getView().review).toHaveLength(1);
+    restored.dispose();
+    c.dispose();
+  });
+
   it('stores the bot difficulty through save/restore', () => {
     const c = TableController.create({ mode: 'computer', target: 5, seed: SEED, botLevel: 'hard' });
     expect(c.getView().botLevel).toBe('hard');

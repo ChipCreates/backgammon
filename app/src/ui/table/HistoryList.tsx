@@ -32,6 +32,9 @@ function turnDetail(record: Extract<HistoryRecord, { kind: 'turn' }>): string {
 export function HistoryList({ view, limit = 24, heading = true }: HistoryListProps) {
   const records = view.turns;
   const recent = records.slice(-limit).slice().reverse();
+  const blunderTurns = new Map(
+    (view.review ?? []).filter((review) => review.blunder).map((review) => [review.turnNo, review]),
+  );
   let latestTurn: number | null = null;
   for (let i = records.length - 1; i >= 0; i -= 1) {
     const record = records[i];
@@ -58,7 +61,11 @@ export function HistoryList({ view, limit = 24, heading = true }: HistoryListPro
             <li
               key={`${records.length - 1 - index}-${record.kind}`}
               className={`history-item history-item--${record.kind}${
-                record.kind === 'event' ? ` history-item--${record.tone}` : ''
+                record.kind === 'event'
+                  ? ` history-item--${record.tone}`
+                  : blunderTurns.has(record.no)
+                    ? ' history-item--blunder'
+                    : ''
               }`}
             >
               {record.kind === 'event' ? (
@@ -74,6 +81,14 @@ export function HistoryList({ view, limit = 24, heading = true }: HistoryListPro
                       : `${record.no}. ${nameFor(view, record.player)}`}
                   </span>
                   <span className="history-detail mono">{turnDetail(record)}</span>
+                  {blunderTurns.has(record.no) && (
+                    <span
+                      className="history-blunder mono"
+                      title={`Move review: best was ${blunderTurns.get(record.no)?.best ?? '—'} (−${(blunderTurns.get(record.no)?.loss ?? 0).toFixed(1)})`}
+                    >
+                      blunder
+                    </span>
+                  )}
                 </>
               )}
             </li>

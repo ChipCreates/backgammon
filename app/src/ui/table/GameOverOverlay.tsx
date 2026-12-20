@@ -54,6 +54,8 @@ export function GameOverOverlay({ view, mode, onNextGame, onReview, onLobby }: G
   const winner = result.winner;
   const winnerName = nameFor(view, winner);
   const lastRoll = view.lastRoll;
+  const reviews = view.review ?? [];
+  const blunders = reviews.filter((review) => review.blunder);
 
   return (
     <div className="modal-backdrop" role="presentation">
@@ -100,6 +102,28 @@ export function GameOverOverlay({ view, mode, onNextGame, onReview, onLobby }: G
             ? 'The match is complete. A new match starts fresh at the same length.'
             : 'Scores carry into the next game of this match.'}
         </p>
+
+        {reviews.length > 0 && (
+          <div className="review-block" data-testid="move-review">
+            <p className="review-title">
+              Move review ·{' '}
+              {blunders.length === 0
+                ? `no blunders flagged across ${reviews.length} reviewed turn${reviews.length === 1 ? '' : 's'}`
+                : `${blunders.length} blunder${blunders.length === 1 ? '' : 's'} flagged`}
+            </p>
+            {blunders.length > 0 && (
+              <ul className="review-list">
+                {blunders.map((review) => (
+                  <li key={`${review.turnNo}-${review.player}`}>
+                    <span className="mono">Turn {review.turnNo} · {nameFor(view, review.player)}</span>{' '}
+                    played <span className="mono">{review.actual}</span>; best{' '}
+                    <span className="mono">{review.best}</span> (−{review.loss.toFixed(1)})
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
 
         <div className="game-over-actions">
           <button

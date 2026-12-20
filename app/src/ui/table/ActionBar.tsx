@@ -40,6 +40,7 @@ interface ActionButtonsProps {
   onUndo: () => void;
   onToggleMoves: () => void;
   onPrimary: () => void;
+  onHint?: () => void;
   showBearOff?: boolean;
   /** Hide the visible "Moves"/"Undo" words on very narrow action bars. */
   iconsOnlyUndo?: boolean;
@@ -55,10 +56,12 @@ export function ActionButtons({
   onUndo,
   onToggleMoves,
   onPrimary,
+  onHint,
   showBearOff = true,
   iconsOnlyUndo = false,
 }: ActionButtonsProps) {
   const moveCount = view.phase.kind === 'moving' ? view.legalMoves.length : 0;
+  const canHint = onHint !== undefined && view.phase.kind === 'moving' && !view.botTurn && view.legalMoves.length > 0;
   return (
     <>
       {showBearOff && <BearOffButton offMoves={offMoves} onBearOff={onBearOff} />}
@@ -91,6 +94,19 @@ export function ActionButtons({
           </span>
         )}
       </button>
+      {canHint && (
+        <button
+          type="button"
+          className="btn btn--secondary hint-action"
+          data-testid="hint-action"
+          onClick={onHint}
+          title="Show the engine's best play — optional analysis hint"
+          aria-label="Show best move (hint)"
+        >
+          <Icon name="info" size={17} />
+          <span>Hint</span>
+        </button>
+      )}
       <button
         type="button"
         className={`btn btn--primary primary-action${primary.enabled ? '' : ' is-disabled'}`}

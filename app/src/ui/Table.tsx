@@ -115,6 +115,7 @@ export function Table({ controller, view, settings, onSettingsChange, onNavigate
   const [camera, setCamera] = useState<CameraPreset>(settings.camera);
   const [boardReady, setBoardReady] = useState(false);
   const [boardError, setBoardError] = useState<string | null>(null);
+  const [hint, setHint] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [dismissedGameOverKey, setDismissedGameOverKey] = useState<string | null>(null);
 
@@ -164,6 +165,7 @@ export function Table({ controller, view, settings, onSettingsChange, onNavigate
   // A view change means the game advanced: selection never survives an action.
   useEffect(() => {
     setSelectedFrom(null);
+    setHint(null);
   }, [view]);
 
   // A new camera default (from Settings) applies when it changes.
@@ -374,6 +376,15 @@ export function Table({ controller, view, settings, onSettingsChange, onNavigate
     onNavigate('lobby');
   }, [onNavigate]);
 
+  const handleHint = useCallback(() => {
+    try {
+      setActionError(null);
+      setHint(controller.hint());
+    } catch (error) {
+      reportError(error);
+    }
+  }, [controller, reportError]);
+
   const handlePrimary = useCallback(() => {
     switch (primary.kind) {
       case 'roll-opening':
@@ -505,6 +516,14 @@ export function Table({ controller, view, settings, onSettingsChange, onNavigate
           </span>
         </div>
       )}
+      {hint !== null && (
+        <div className="hint-panel" role="status" data-testid="hint-panel">
+          <Icon name="info" size={15} />
+          <span>
+            <strong>Hint · best play:</strong> <span className="mono">{hint}</span>
+          </span>
+        </div>
+      )}
       <CubePrompt view={view} mode={mode} onAccept={handleAccept} onDecline={handleDecline} />
       {movesPanel(includeHistory)}
       {actionError !== null && (
@@ -591,6 +610,7 @@ export function Table({ controller, view, settings, onSettingsChange, onNavigate
                 onUndo={handleUndo}
                 onToggleMoves={handleToggleMoves}
                 onPrimary={handlePrimary}
+                onHint={handleHint}
               />
             </div>
           </footer>
@@ -677,6 +697,7 @@ export function Table({ controller, view, settings, onSettingsChange, onNavigate
               onUndo={handleUndo}
               onToggleMoves={handleToggleMoves}
               onPrimary={handlePrimary}
+              onHint={handleHint}
             />
           </div>
         </footer>
@@ -735,6 +756,7 @@ export function Table({ controller, view, settings, onSettingsChange, onNavigate
               onUndo={handleUndo}
               onToggleMoves={handleToggleMoves}
               onPrimary={handlePrimary}
+              onHint={handleHint}
               showBearOff={false}
             />
           </div>

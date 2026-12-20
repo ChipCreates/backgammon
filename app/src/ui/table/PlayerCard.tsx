@@ -23,6 +23,7 @@ export function PlayerCard({ player, view, mode, variant = 'full' }: PlayerCardP
   const badge = turnBadgeFor(view, mode, player);
   const isActive = badge !== null;
   const isBot = mode === 'computer' && player === 'black';
+  const botLabel = (view.botLevel ?? 'easy').charAt(0).toUpperCase() + (view.botLevel ?? 'easy').slice(1);
   const label = `${name}: ${pips} pips, ${score} match points${badge !== null ? `, ${badge}` : ''}`;
 
   return (
@@ -36,7 +37,7 @@ export function PlayerCard({ player, view, mode, variant = 'full' }: PlayerCardP
         <div className="player-name-row">
           <span className="player-name">{name}</span>
           {badge !== null && <span className="turn-badge">{badge}</span>}
-          {isBot && variant === 'full' && <span className="player-tag">Casual bot</span>}
+          {isBot && variant === 'full' && <span className="player-tag">{botLabel} bot</span>}
         </div>
         <div className="player-meta">
           <span className="player-side mono">{sideLabel(player)}</span>

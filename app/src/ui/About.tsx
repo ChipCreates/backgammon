@@ -182,6 +182,12 @@ export function About({ activeProfileName }: AboutProps) {
                   bounded to a short search.
                 </li>
                 <li>
+                  <strong>Hints &amp; move review:</strong> the optional Hint button uses the Hard engine evaluator
+                  without changing the game or results; after a game, completed turns are compared with the engine’s
+                  preferred play and drops of 8+ evaluation points are flagged as blunders in the move review and
+                  Recent moves. It is heuristic analysis, not perfect play, and never affects leaderboards.
+                </li>
+                <li>
                   <strong>Rules scope:</strong> match play supports the Crawford rule (on by default) and an optional
                   Jacoby rule (off by default), both selectable per table in the Lobby; the doubling cube is capped at 64
                   (a house variant of this table, not a standard rule). No money play. QA fixture starts are labelled and

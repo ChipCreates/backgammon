@@ -2,6 +2,7 @@ import {
   botShouldOfferDouble,
   botShouldTakeDouble,
   chooseBotPlayWithWasm,
+  evaluatePosition,
   gameFromPosition,
   gameFromSnapshot,
   matchFromSnapshot,
@@ -16,7 +17,7 @@ import { getFixture, parseFixture } from './fixtures';
 import { sanitizeTableIdentity } from './identity';
 import { cloneHistory, lastTurnRecord, type HistoryRecord } from './history';
 import { DEFAULT_WHITE_NAME, defaultBlackName, sanitizeStoredName } from './names';
-import { formatDice, isHit, resultKindLabel, sameMove, moveToken } from './notation';
+import { applyMoveToPosition, formatDice, isHit, resultKindLabel, sameMove, moveToken } from './notation';
 import { SAVE_VERSION, type SaveExtras, type SaveFile } from './save';
 import { seedForGame } from './seed';
 import type { Settings } from './settings';
@@ -32,6 +33,7 @@ import type {
   Phase,
   Player,
   Position,
+  TurnReview,
 } from './types';
 
 /** Who initiated an action: the human at this device, or the local bot. */
@@ -85,6 +87,15 @@ export interface TableView {
   crawfordGame?: boolean;
   /** Computer strength for this table. */
   botLevel?: BotDifficulty;
+  /** Optional post-game review of completed turns (session-local). */
+  review?: TurnReview[];
+}
+
+interface TurnStart {
+  turnNo: number;
+  player: Player;
+  position: Position;
+  plays: Move[][];
 }
 
 interface UndoEntry {
@@ -100,6 +111,9 @@ interface UndoEntry {
   diceNonce: number;
   gameOverReason: GameOverReason | null;
   resultApplied: boolean;
+  reviews: TurnReview[];
+  turnStart: TurnStart | null;
+  turnMoves: Move[];
 }
 
 export interface CreateOptions {
@@ -148,6 +162,21 @@ export function isMatchComplete(match: MatchScore): boolean {
 }
 
 /** New game from the initial position, or from a QA fixture when one is set. */
+function cloneTurnStart(start: TurnStart): TurnStart {
+  return {
+    turnNo: start.turnNo,
+    player: start.player,
+    position: { ...start.position, points: [...start.position.points], bar: [...start.position.bar], off: [...start.position.off], cube: { ...start.position.cube } },
+    plays: start.plays.map((play) => play.map((move) => ({ ...move, from: { ...move.from }, to: { ...move.to } }))),
+  };
+}
+
+function applyMovesToPosition(start: Position, moves: readonly Move[]): Position {
+  let current = start;
+  for (const move of moves) current = applyMoveToPosition(current, move);
+  return current;
+}
+
 function createGameForFixture(
   fixtureId: string | null,
   seed: string,
@@ -185,6 +214,9 @@ export class TableController {
   private diceNonce: number;
   private gameOverReason: GameOverReason | null;
   private resultApplied: boolean;
+  private reviews: TurnReview[];
+  private turnStart: TurnStart | null;
+  private turnMoves: Move[];
   private undoStack: UndoEntry[];
   private view: TableView;
   private readonly listeners: Set<() => void>;
@@ -201,6 +233,7 @@ export class TableController {
     blackProfileId: string | null;
     blackBotId: string | null;
     botLevel?: BotDifficulty;
+    reviews?: TurnReview[];
     seedCursor: number;
     gameNumber: number;
     turnNo: number;
@@ -231,6 +264,9 @@ export class TableController {
     this.diceNonce = args.diceNonce;
     this.gameOverReason = args.gameOverReason;
     this.resultApplied = args.resultApplied;
+    this.reviews = args.reviews !== undefined ? args.reviews.map((review) => ({ ...review })) : [];
+    this.turnStart = null;
+    this.turnMoves = [];
     this.undoStack = [];
     this.listeners = new Set();
     this.view = this.buildView();
@@ -314,6 +350,7 @@ export class TableController {
         blackProfileId: save.extras.blackProfileId,
         blackBotId: save.extras.blackBotId,
         botLevel: save.extras.botLevel ?? 'easy',
+        reviews: save.extras.reviews,
         seedCursor: Math.max(1, save.extras.seedCursor),
         gameNumber: Math.max(1, save.extras.gameNumber),
         turnNo: Math.max(save.extras.turnNo, maxTurnNo),
@@ -425,6 +462,7 @@ export class TableController {
       blackBotId: this.blackBotId,
       crawfordGame: this.game.crawford(),
       botLevel: this.botLevel,
+      review: this.reviews.map((review) => ({ ...review })),
     };
   }
 
@@ -466,6 +504,9 @@ export class TableController {
       diceNonce: this.diceNonce,
       gameOverReason: this.gameOverReason,
       resultApplied: this.resultApplied,
+      reviews: this.reviews.map((review) => ({ ...review })),
+      turnStart: this.turnStart === null ? null : cloneTurnStart(this.turnStart),
+      turnMoves: this.turnMoves.map((move) => ({ ...move })),
     };
   }
 
@@ -492,6 +533,69 @@ export class TableController {
     this.diceNonce = entry.diceNonce;
     this.gameOverReason = entry.gameOverReason;
     this.resultApplied = entry.resultApplied;
+    this.reviews = entry.reviews.map((review) => ({ ...review }));
+    this.turnStart = entry.turnStart === null ? null : cloneTurnStart(entry.turnStart);
+    this.turnMoves = entry.turnMoves.map((move) => ({ ...move }));
+  }
+
+  /** Capture the start position/legal plays of a turn for later review. */
+  private beginTurnAnalysis(): void {
+    if (this.readPhase().kind !== 'moving') {
+      this.turnStart = null;
+      this.turnMoves = [];
+      return;
+    }
+    const position = this.readPosition();
+    this.turnStart = {
+      turnNo: this.turnNo,
+      player: position.to_move,
+      position,
+      plays: this.readLegalPlays(),
+    };
+    this.turnMoves = [];
+  }
+
+  /** Score a completed turn against the engine's preferred play. */
+  private finishTurnAnalysis(): void {
+    const start = this.turnStart;
+    const actualMoves = this.turnMoves;
+    this.turnStart = null;
+    this.turnMoves = [];
+    if (start === null || actualMoves.length === 0) return;
+    const best = chooseBotPlayWithWasm(start.position, start.plays, start.player, 'hard');
+    if (best === null || best.length === 0) return;
+    const actualAfter = applyMovesToPosition(start.position, actualMoves);
+    const bestAfter = applyMovesToPosition(start.position, best);
+    const actualScore = evaluatePosition(actualAfter, start.player, 'hard');
+    const bestScore = evaluatePosition(bestAfter, start.player, 'hard');
+    const loss = Math.max(0, bestScore - actualScore);
+    this.reviews.push({
+      turnNo: start.turnNo,
+      player: start.player,
+      actual: this.tokensFor(start.position, actualMoves),
+      best: this.tokensFor(start.position, best),
+      loss: Math.round(loss * 10) / 10,
+      blunder: loss >= 8,
+    });
+  }
+
+  private tokensFor(start: Position, moves: readonly Move[]): string {
+    let current = start;
+    const tokens: string[] = [];
+    for (const move of moves) {
+      tokens.push(moveToken(move, isHit(current, move)));
+      current = applyMoveToPosition(current, move);
+    }
+    return tokens.join(' ');
+  }
+
+  /** Best play for the current turn (engine Hard), without changing state. */
+  hint(): string | null {
+    if (this.readPhase().kind !== 'moving') return null;
+    const position = this.readPosition();
+    const best = chooseBotPlayWithWasm(position, this.readLegalPlays(), position.to_move, 'hard');
+    if (best === null || best.length === 0) return null;
+    return this.tokensFor(position, best);
   }
 
   /**
@@ -623,6 +727,7 @@ export class TableController {
         opening: true,
         note: 'Opening roll',
       });
+      this.beginTurnAnalysis();
     });
   }
 
@@ -650,6 +755,7 @@ export class TableController {
         tokens: [],
         opening: false,
       });
+      this.beginTurnAnalysis();
     });
   }
 
@@ -672,8 +778,12 @@ export class TableController {
       this.game.apply_move(JSON.stringify(match));
       this.appendToken(before.to_move, token);
       this.moveCount += 1;
+      this.turnMoves.push(match);
       if (this.readPhase().kind === 'gameover') {
         this.gameOverReason = 'bearoff';
+      }
+      if (this.readPhase().kind !== 'moving') {
+        this.finishTurnAnalysis();
       }
     });
     return true;
@@ -691,6 +801,8 @@ export class TableController {
     }
     this.mutate(actor, () => {
       this.game.pass_turn();
+      this.turnStart = null;
+      this.turnMoves = [];
       const turn = lastTurnRecord(this.turns);
       if (turn !== null && turn.player === mover) {
         turn.note = 'No legal move — passed';
@@ -803,6 +915,9 @@ export class TableController {
       this.gameNumber += 1;
       this.lastRoll = null;
       this.gameOverReason = null;
+      this.reviews = [];
+      this.turnStart = null;
+      this.turnMoves = [];
       if (this.gameNumber > 1) {
         this.turns.push({
           kind: 'event',
@@ -906,6 +1021,7 @@ export class TableController {
       blackProfileId: this.blackProfileId,
       blackBotId: this.blackBotId,
       botLevel: this.botLevel,
+      reviews: this.reviews.map((review) => ({ ...review })),
     };
     return {
       version: SAVE_VERSION,

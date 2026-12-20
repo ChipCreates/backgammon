@@ -5,7 +5,7 @@ import { DEFAULT_WHITE_NAME, defaultBlackName, sanitizeStoredName } from './name
 import { isGameOverReason, sanitizeHistory, type HistoryRecord } from './history';
 import { sanitizeSettings, type Settings } from './settings';
 import { isDecimalU64 } from './seed';
-import type { BotDifficulty, GameMode, GameOverReason } from './types';
+import type { BotDifficulty, GameMode, GameOverReason, TurnReview } from './types';
 
 export const SAVE_KEY = 'tabula.save.v1';
 export const SAVE_VERSION = 1 as const;
@@ -38,6 +38,8 @@ export interface SaveExtras {
   blackBotId: string | null;
   /** Computer strength; old saves omit it and restore as Easy. */
   botLevel?: BotDifficulty;
+  /** Completed-turn move-review entries for the current game (session-local before B3 saves). */
+  reviews?: TurnReview[];
 }
 
 export interface SaveFile {
@@ -58,6 +60,27 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function nonNegInt(value: unknown, fallback: number): number {
   return typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.floor(value)) : fallback;
+}
+
+function sanitizeReviews(value: unknown): TurnReview[] {
+  if (!Array.isArray(value)) return [];
+  const out: TurnReview[] = [];
+  for (const raw of value) {
+    if (!isRecord(raw)) continue;
+    if (raw.player !== 'white' && raw.player !== 'black') continue;
+    const turnNo = Number(raw.turnNo);
+    const loss = Number(raw.loss);
+    if (!Number.isFinite(turnNo) || !Number.isFinite(loss)) continue;
+    out.push({
+      turnNo: Math.max(1, Math.floor(turnNo)),
+      player: raw.player,
+      actual: typeof raw.actual === 'string' ? raw.actual.slice(0, 120) : '',
+      best: typeof raw.best === 'string' ? raw.best.slice(0, 120) : '',
+      loss: Math.max(0, Math.round(loss * 10) / 10),
+      blunder: raw.blunder === true,
+    });
+  }
+  return out.slice(-180);
 }
 
 function sanitizeLastRoll(value: unknown): [number, number] | null {
@@ -125,6 +148,7 @@ export function sanitizeSave(raw: unknown): SaveFile | null {
       ...(extrasRaw.botLevel === 'medium' || extrasRaw.botLevel === 'hard'
         ? { botLevel: extrasRaw.botLevel }
         : {}),
+      ...(Array.isArray(extrasRaw.reviews) ? { reviews: sanitizeReviews(extrasRaw.reviews) } : {}),
     },
   };
 }

@@ -85,6 +85,10 @@ A deterministic bench (`cargo run -p bg-core --example bot_matches --release -- 
 
 Undo restores the exact position, remaining dice, cube and score. The move list shows each legal next move as a button, so you can play with only a keyboard or a screen reader.
 
+### Hints and move review
+
+Pip counts are shown on both player cards. On your turn, the clearly-labelled optional **Hint** button asks the engine evaluator for its preferred play; it never makes a move, changes a score, or affects the leaderboard. After a game, the move review compares each completed turn with that preferred play and flags drops of 8 or more evaluation points as blunders; the flags also appear beside turns in Recent moves. Review on a loaded game covers the turns for which analysis was saved. Hints and review use the same bounded heuristic evaluator as the computer opponent, not perfect-play analysis.
+
 ## What Tabula is, and isn't
 
 Tabula is deliberately a small, honest game. The current build has:
