@@ -82,7 +82,7 @@ Useful URLs during review:
   from footer, About and empty leaderboard states)
 - `#/about` — what Tabula is, the local-first/sovereign promise, data keys,
   honest limits, credits/licenses and help links
-- `#/settings` — table settings, detected hardware and **Your data**
+- `#/settings` — table settings, table materials, detected hardware and **Your data**
   (export/import backup, clear all local data)
 - `?seed=20261219&match=7#/table` — deterministic match for testing/replays
   (the seed is a decimal `u64`; the opening for seed `20261219` is white 6–3)
@@ -110,9 +110,11 @@ drives both the 3D quality mode and the visible hardware status:
 
 - **GPU detected** (NVIDIA/AMD/Intel Arc/Apple M-series = high tier; other
   hardware = balanced): the scene requests `powerPreference: 'high-performance'`
-  (so dual-GPU machines pick the discrete GPU), uses DPR cap 2, a 2048 shadow
-  map, animated legal-move highlights and orbit inertia, with full PBR
-  effects. This is the normal path in a hardware-accelerated browser.
+  (so dual-GPU machines pick the discrete GPU), uses full PBR effects, animated
+  legal-move highlights and orbit inertia. Wide stages use DPR cap 2 and a
+  2048 shadow map; compact/touch stages (phones/tablets) automatically use DPR
+  cap 1.5 and a 1024 shadow map to keep frame times down. This is the normal
+  path in a hardware-accelerated browser.
 - **Software fallback** (SwiftShader, llvmpipe, Microsoft Basic Render Driver,
   etc.): same WebGL2 scene, but reduced quality — DPR cap 1.25 (wide) / 1.5
   (narrow/coarse), 1024 shadow map, static highlights, no orbit inertia, and
@@ -347,7 +349,8 @@ AAB/Play Store upload or non-arm64 ABIs were built.
   Terminate confirmation for any table (closing the live session when needed);
   legacy single saves migrate automatically; corrupt data is discarded with a
   notice and partly corrupt table lists keep their valid records.
-- Hardware-detected graphics quality: GPU path uses the GPU with full quality;
+- Hardware-detected graphics quality: GPU path uses the GPU with full effects
+  and automatically lowers render scale/shadow map on compact/touch stages;
   software WebGL falls back to reduced effects; both are surfaced in the UI.
 - Local Leaderboards + undo-safe results ledger (players, computer opponents,
   recent results); QA fixtures excluded; results survive termination/reload.
@@ -508,9 +511,9 @@ Final verification evidence from the completed Phase 1 + Tabula rebrand build:
 - Hardware-specific evidence (three-scene): 59 classifier/probe tests; headless
   SwiftShader reports software with 1024 shadow map and idle 0 renders; a
   spoofed NVIDIA RTX 3080 renderer string produced `hardware/high/quality =
-  hardware`, DPR 2, 2048 shadow map, orbit inertia on and 30 checkers. Real
-  physical-GPU verification/frame rate is **not** available in this
-  GPU-less sandbox.
+  hardware`, DPR 2 and a 2048 shadow map on the wide desktop test stage, orbit
+  inertia on and 30 checkers. Real physical-GPU verification/frame rate is
+  **not** available in this GPU-less sandbox.
 - Rust (unchanged by Phase 1; re-run): `cargo fmt --check` pass,
   `cargo clippy --all-targets -- -D warnings` pass, `cargo test --workspace`
   pass (76 + 5 + 5 + 3 + 21 tests; pre-existing suites untouched; doctests need
@@ -596,9 +599,10 @@ docs/                   rules, architecture, ADRs, 3D art direction/pipeline
   does not use WebGPU and cannot force a GPU where the browser only offers
   software WebGL. The hardware branch was unit-tested and spoof-exercised with
   an NVIDIA RTX string; **real-GPU performance is unmeasured here** (no usable
-  GPU driver). Hardware quality = DPR 2, 2048 shadows, animated pulse, orbit
-  inertia; software = DPR 1.25/1.5, 1024 shadows, static pulse, no inertia, on-
-  demand rendering.
+  GPU driver). Hardware quality = DPR 2 / 2048 shadows on wide stages and DPR
+  1.5 / 1024 shadows on compact/touch stages, animated pulse, orbit inertia;
+  software = DPR 1.25/1.5, 1024 shadows, static pulse, no inertia, on-demand
+  rendering.
 - **Profiles/opponents:** local identities only — no accounts, online stats, ELO
   or network. Local leaderboard records are the only stats and live in
   `tabula.results.v1`. Defaults preserve the Stitch personas (Elena V. active,
