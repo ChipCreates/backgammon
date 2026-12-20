@@ -43,14 +43,14 @@ enum StorageState {
 impl StorageState {
     fn with_conn<T>(
         &self,
-        run: impl FnOnce(&Connection) -> rusqlite::Result<T>,
+        run: impl FnOnce(&mut Connection) -> Result<T, storage::StorageError>,
     ) -> Result<T, String> {
         match self {
             StorageState::Ready(conn) => {
-                let conn = conn
+                let mut conn = conn
                     .lock()
                     .map_err(|_| "local database lock is poisoned".to_string())?;
-                run(&conn).map_err(|error| error.to_string())
+                run(&mut conn).map_err(|error| error.to_string())
             }
             StorageState::Failed(message) => Err(message.clone()),
         }
@@ -73,7 +73,7 @@ fn open_app_storage(app: &AppHandle) -> Result<Connection, String> {
 
 #[tauri::command]
 fn storage_snapshot(state: State<'_, StorageState>) -> Result<BTreeMap<String, String>, String> {
-    state.with_conn(storage::snapshot)
+    state.with_conn(|conn| storage::snapshot(conn))
 }
 
 #[tauri::command]
