@@ -247,14 +247,25 @@ shell exposes the PRNG parity command and owns local persistence:
   `storage_snapshot` / `storage_set` / `storage_remove` IPC commands.
 - **Database:** Tauri’s app data directory holds `tabula.sqlite3` (on Linux
   normally `~/.local/share/com.deepforge.tabula/tabula.sqlite3`). SQLite 3 is
-  bundled via `rusqlite`; the schema is one `storage_entries(key, value,
-  updated_at)` table plus `PRAGMA user_version = 1`, with WAL enabled. Existing
-  `tabula.*` JSON documents are stored under their existing keys, so domain
-  stores are unchanged.
-- **Upgrade path:** if the SQLite database is empty on a native first run, any
-  `tabula.*` / `tavla3d.*` keys left in the WebView’s localStorage by
-  pre-SQLite builds are imported and removed. Background write failures surface
-  as a local-data notice; a failed database open shows a boot error.
+  bundled via `rusqlite`; foreign keys and WAL are enabled. Schema version 2 is
+  normalized: `profiles` / `opponents` / `profile_state`, `settings`,
+  `saved_tables` + `saves` + `save_settings` + `save_extras` + `save_history` +
+  `save_history_tokens` + `tables_state`, `results` + `result_sides` +
+  `results_state`, and `fallback_documents` for unknown or pre-rename keys.
+  The frontend still exchanges the same `tabula.*` JSON documents; the shell
+  maps them into these tables, and legacy single saves use the reserved
+  `saves.id = 'legacy'`.
+- **Upgrade path:** opening the earlier `storage_entries` key/value schema
+  migrates every row into the normalized schema automatically. Malformed
+  canonical payloads are kept verbatim in `fallback_documents` until the
+  frontend sanitizers rewrite them. On a native first run with an empty
+  database, any `tabula.*` / `tavla3d.*` keys left in the WebView’s
+  localStorage by pre-SQLite builds are imported and removed.
+- **Durability:** queued writes are flushed before the native window is
+  destroyed. The close request is prevented until the queue drains, then the
+  window is destroyed using the `core:window:allow-destroy` capability.
+  Background write failures surface as a local-data notice; a failed database
+  open shows a boot error.
 
 ```bash
 just shell-bundle
@@ -273,9 +284,12 @@ librsvg, patchelf). A verified x86_64 build produced:
 
 The binary and AppImage were smoke-launched on a local display with an isolated
 home; both created `tabula.sqlite3`, wrote the settings, tables and results
-stores, and the native binary kept them across a restart. CI still builds only
-the debug shell (`cargo build -p bg-tauri`); release bundles are local for now.
-Android packaging and Android validation are separate tasks.
+stores, and the native binary kept them across a restart. The window close
+request was then exercised over X11 and the app exited cleanly. A database
+created by the previous `storage_entries` schema was migrated to version 2 on
+first open. CI still builds only the debug shell (`cargo build -p bg-tauri`);
+release bundles are local for now. Android packaging and Android validation are
+separate tasks.
 
 ## Match features
 
