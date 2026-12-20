@@ -135,7 +135,7 @@ npm run ui-rebrand       # storage and backup migration, brand checks
 npm run ui-interaction   # canvas and touch input
 ```
 
-Headless Chromium on a machine without a GPU uses software WebGL, and the scene switches to its reduced-effects path. On hardware WebGL, the table measures real animation frame intervals and, where the browser exposes `EXT_disjoint_timer_query_webgl2`, GPU render time. Sustained slow frames reduce render scale, shadow-map detail, highlight motion and orbit inertia; Settings → Graphics & lighting shows the adaptive state. The spoofed-hardware harness exercises that path; this build environment's software WebGL path cannot. If the default cache or temp directory is read-only, set `TMPDIR=.work/tmp` and `npm_config_cache=.work/npm-cache`.
+The 3D scene renders on demand; checker slides, dice/cube and camera moves respect Settings → Reduce motion and the system reduced-motion preference. Sounds are synthesized locally with Web Audio after the first gesture. Headless Chromium on a machine without a GPU uses software WebGL, and the scene switches to its reduced-effects path. On hardware WebGL, the table measures real animation frame intervals and, where the browser exposes `EXT_disjoint_timer_query_webgl2`, GPU render time. Sustained slow frames reduce render scale, shadow-map detail, highlight motion and orbit inertia; Settings → Graphics & lighting shows the adaptive state. The spoofed-hardware harness exercises that path; this build environment's software WebGL path cannot. If the default cache or temp directory is read-only, set `TMPDIR=.work/tmp` and `npm_config_cache=.work/npm-cache`.
 
 ### Useful URLs
 

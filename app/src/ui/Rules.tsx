@@ -305,6 +305,11 @@ export function Rules({ activeProfileName }: RulesProps) {
                   Everything stays in this browser.
                 </li>
                 <li>
+                  <strong>Motion &amp; sound.</strong> Checker slides, hit/bar-entry arcs, dice and camera moves respect
+                  Settings → Reduce motion and the system reduced-motion preference. Sounds are synthesized locally
+                  with Web Audio after the first gesture.
+                </li>
+                <li>
                   <strong>Local computer.</strong> Three levels: Easy uses the original pip/blot heuristic and never
                   offers a double; Medium and Hard use the engine evaluator (Hard also looks at the opponent’s next
                   roll) and a heuristic cube policy. It is not a neural or strong AI, and Hard is a bounded search.

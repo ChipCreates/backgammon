@@ -63,6 +63,8 @@ export interface BoardSceneProps {
   toneMapping?: boolean;
   /** false = no legal-move glow. */
   highlights?: boolean;
+  /** Snap checker slides, bar arcs, camera transitions and dice instead. */
+  reduceMotion?: boolean;
   /** Called once after assets have loaded (or fallen back) and a frame rendered. */
   onReady?: () => void;
   /**
@@ -92,6 +94,7 @@ export type BoardSceneState = Pick<
   | 'shadows'
   | 'toneMapping'
   | 'highlights'
+  | 'reduceMotion'
 >;
 
 /** Colour-independent identity of a location, for comparisons/maps. */

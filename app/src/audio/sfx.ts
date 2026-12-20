@@ -12,6 +12,7 @@ export type SfxName =
   | 'roll'
   | 'move'
   | 'bearoff'
+  | 'enter'
   | 'hit'
   | 'pass'
   | 'cube'
@@ -26,6 +27,7 @@ type AudioContextCtor = typeof AudioContext;
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 let noiseBuffer: AudioBuffer | null = null;
+let sequence = 0;
 
 function getAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') {
@@ -131,7 +133,7 @@ function noise(context: AudioContext, out: GainNode, options: NoiseOptions): voi
   source.stop(start + duration + 0.02);
 }
 
-function render(name: SfxName, context: AudioContext, out: GainNode, now: number): void {
+function render(name: SfxName, context: AudioContext, out: GainNode, now: number, variant: number): void {
   switch (name) {
     case 'click':
       tone(context, out, { type: 'sine', from: 620, to: 420, start: now, duration: 0.06, gain: 0.12 });
@@ -151,20 +153,39 @@ function render(name: SfxName, context: AudioContext, out: GainNode, now: number
         });
       }
       break;
-    case 'move':
-      // A checker set down on wood.
-      noise(context, out, { start: now, duration: 0.05, gain: 0.22, lowpass: 900 });
-      tone(context, out, { type: 'triangle', from: 220, to: 110, start: now, duration: 0.09, gain: 0.2 });
+    case 'move': {
+      // A checker set down on wood; vary the timbre/knock slightly per action.
+      const shift = (variant % 3) * 18 - 18;
+      noise(context, out, { start: now, duration: 0.05, gain: 0.22, lowpass: 900 + shift * 4 });
+      tone(context, out, {
+        type: 'triangle',
+        from: 220 + shift,
+        to: 110 + shift * 0.5,
+        start: now,
+        duration: 0.09,
+        gain: 0.2,
+      });
       break;
+    }
     case 'bearoff':
-      noise(context, out, { start: now, duration: 0.05, gain: 0.16, lowpass: 700 });
+      noise(context, out, { start: now, duration: 0.05, gain: 0.16, lowpass: 700 + (variant % 2) * 80 });
       tone(context, out, { type: 'sine', from: 330, to: 220, start: now, duration: 0.12, gain: 0.14 });
       tone(context, out, { type: 'sine', from: 440, to: 330, start: now + 0.07, duration: 0.14, gain: 0.12 });
       break;
-    case 'hit':
-      noise(context, out, { start: now, duration: 0.09, gain: 0.3, lowpass: 600 });
-      tone(context, out, { type: 'triangle', from: 150, to: 70, start: now, duration: 0.16, gain: 0.28 });
+    case 'enter':
+      // A checker coming in from the bar: a short slide then a low set-down.
+      noise(context, out, { start: now, duration: 0.09, gain: 0.2, highpass: 1200, lowpass: 3000 });
+      noise(context, out, { start: now + 0.08, duration: 0.06, gain: 0.18, lowpass: 760 });
+      tone(context, out, { type: 'triangle', from: 190, to: 105, start: now + 0.08, duration: 0.1, gain: 0.18 });
       break;
+    case 'hit': {
+      // Sharper than a normal set-down, with a little pitch fluctuation.
+      const bend = (variant % 3) * 10;
+      noise(context, out, { start: now, duration: 0.09, gain: 0.3, lowpass: 600 + bend * 8 });
+      tone(context, out, { type: 'triangle', from: 150 + bend, to: 70, start: now, duration: 0.16, gain: 0.28 });
+      noise(context, out, { start: now + 0.02, duration: 0.14, gain: 0.12, highpass: 1800 });
+      break;
+    }
     case 'pass':
       tone(context, out, { type: 'sine', from: 392, to: 330, start: now, duration: 0.14, gain: 0.1 });
       tone(context, out, { type: 'sine', from: 294, to: 262, start: now + 0.12, duration: 0.18, gain: 0.09 });
@@ -214,7 +235,8 @@ export function playSfx(name: SfxName, enabled: boolean): void {
     if (context === null || master === null) {
       return;
     }
-    render(name, context, master, context.currentTime + 0.01);
+    render(name, context, master, context.currentTime + 0.01, sequence);
+    sequence += 1;
   } catch {
     // Sound is decoration; never let it break a move.
   }

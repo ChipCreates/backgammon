@@ -8,7 +8,7 @@ import type { CameraPreset, Location, Move, Route } from '../game/types';
 import { wasmErrorMessage } from '../wasm/game';
 import { DiceReadout } from './Dice';
 import { Icon } from './Icon';
-import { useBreakpoint } from './hooks';
+import { useBreakpoint, useMediaQuery } from './hooks';
 import { ActionButtons, BearOffButton } from './table/ActionBar';
 import { BoardStage } from './table/BoardStage';
 import { CubeCard, CubeOfferTile, CubePrompt } from './table/CubePrompt';
@@ -107,6 +107,8 @@ function Topbar({ variant, camera, sound, mode, target, gameNumber, fixtureLabel
  */
 export function Table({ controller, view, settings, onSettingsChange, onNavigate, onAdaptiveQuality }: TableProps) {
   const breakpoint = useBreakpoint();
+  const systemReduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
+  const reduceMotion = settings.reduceMotion || systemReduceMotion;
   const mode = view.mode;
   const sound = settings.sound;
 
@@ -135,7 +137,7 @@ export function Table({ controller, view, settings, onSettingsChange, onNavigate
       : null;
   const showGameOver = gameOverKey !== null && dismissedGameOverKey !== gameOverKey;
 
-  const stageNonce = settings.diceAnimation ? view.diceNonce : 0;
+  const stageNonce = settings.diceAnimation && !reduceMotion ? view.diceNonce : 0;
   const sceneInteractive =
     !view.botTurn &&
     view.phase.kind !== 'cubeoffered' &&
@@ -242,6 +244,7 @@ export function Table({ controller, view, settings, onSettingsChange, onNavigate
       run(() => {
         const hit = isHit(view.position, move);
         const toOff = move.to.kind === 'off';
+        const fromBar = move.from.kind === 'bar';
         const applied = controller.move(move);
         if (!applied) {
           return;
@@ -251,6 +254,8 @@ export function Table({ controller, view, settings, onSettingsChange, onNavigate
           playSfx('hit', sound);
         } else if (toOff) {
           playSfx('bearoff', sound);
+        } else if (fromBar) {
+          playSfx('enter', sound);
         } else {
           playSfx('move', sound);
         }
@@ -501,6 +506,7 @@ export function Table({ controller, view, settings, onSettingsChange, onNavigate
         onReady={handleReady}
         onError={handleSceneError}
         onAdaptiveQuality={onAdaptiveQuality}
+        reduceMotion={reduceMotion}
       />
       {!boardReady && boardError === null && (
         <div className="stage-loading" aria-hidden="true">

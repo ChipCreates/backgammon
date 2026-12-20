@@ -243,6 +243,22 @@ export function Settings({
                   />
                 </div>
 
+                <div className="setting-row">
+                  <div className="setting-copy">
+                    <h3 className="setting-title">Reduce motion</h3>
+                    <p className="setting-sub">
+                      Snap checker slides, bar-entry arcs, camera moves and dice tumbles instead of animating them.
+                      The system reduced-motion preference is also respected.
+                    </p>
+                  </div>
+                  <Toggle
+                    label="Reduce motion"
+                    checked={settings.reduceMotion}
+                    onChange={(next) => onChange({ reduceMotion: next })}
+                    testId="setting-reduce-motion"
+                  />
+                </div>
+
                 <div className="setting-row setting-row--last">
                   <div className="setting-copy">
                     <h3 className="setting-title">Sound effects</h3>

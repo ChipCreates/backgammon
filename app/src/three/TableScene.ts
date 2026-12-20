@@ -170,6 +170,23 @@ interface CameraAnim {
   t0: number;
 }
 
+interface CheckerSlot {
+  x: number;
+  y: number;
+  z: number;
+  zone: 'point' | 'bar' | 'off';
+}
+
+interface CheckerAnim {
+  mesh: THREE.Object3D;
+  start: THREE.Vector3;
+  end: THREE.Vector3;
+  lift: number;
+  zone: CheckerSlot['zone'];
+  t0: number;
+  dur: number;
+}
+
 function clamp01(v: number): number {
   return v < 0 ? 0 : v > 1 ? 1 : v;
 }
@@ -260,6 +277,8 @@ export class TableScene {
 
   private readonly whiteCheckers: THREE.Object3D[] = [];
   private readonly blackCheckers: THREE.Object3D[] = [];
+  private checkerAnims: CheckerAnim[] = [];
+  private reduceMotion = false;
   private whitePlacement: Placement = { scale: 1, offX: 0, offY: 0, offZ: 0, halfHeight: 0.15, radius: 0.36 };
   private blackPlacement: Placement = { scale: 1, offX: 0, offY: 0, offZ: 0, halfHeight: 0.15, radius: 0.36 };
   private readonly dieMeshes: THREE.Object3D[] = [];
@@ -450,7 +469,7 @@ export class TableScene {
    */
   private createControls(target: THREE.Vector3, enabled: boolean): OrbitControls {
     const controls = new OrbitControls(this.camera, this.canvas);
-    controls.enableDamping = !this.softwareQuality && !this.adaptiveReduced;
+    controls.enableDamping = !this.softwareQuality && !this.adaptiveReduced && !this.reduceMotion;
     controls.dampingFactor = 0.085;
     controls.rotateSpeed = 0.55;
     controls.zoomSpeed = 0.65;
@@ -948,6 +967,8 @@ export class TableScene {
 
   private applyState(next: BoardSceneState, initial: boolean): void {
     this.state = next;
+    this.reduceMotion = next.reduceMotion === true;
+    if (this.reduceMotion && this.checkerAnims.length > 0) this.finishCheckerAnims();
     if (!this.built) return;
     this.dirty = true;
 
@@ -955,7 +976,7 @@ export class TableScene {
     if (key !== this.lastPositionKey || initial) {
       this.lastPositionKey = key;
       this.counts = countsFromPosition(next.position);
-      this.placeCheckers(next.position);
+      this.placeCheckers(next.position, !initial && !this.reduceMotion);
     }
 
     this.applyDice(next, initial);
@@ -964,7 +985,7 @@ export class TableScene {
     this.applyToggles(next);
 
     if (initial || next.cameraPreset !== this.lastCameraPreset) {
-      const animate = !initial && this.lastCameraPreset !== null;
+      const animate = !initial && this.lastCameraPreset !== null && !this.reduceMotion;
       this.lastCameraPreset = next.cameraPreset;
       this.goToPreset(next.cameraPreset, animate);
     }
@@ -995,6 +1016,7 @@ export class TableScene {
       this.pointerDown = null;
     }
     this.controls.enabled = next.interactive && this.cameraAnim === null;
+    this.controls.enableDamping = !this.softwareQuality && !this.adaptiveReduced && !this.reduceMotion;
     this.dirty = true;
   }
 
@@ -1014,52 +1036,152 @@ export class TableScene {
   /* Checkers                                                          */
   /* ---------------------------------------------------------------- */
 
-  private placeCheckers(position: BoardSceneState['position']): void {
+  private placeCheckers(position: BoardSceneState['position'], animate: boolean): void {
     const { layout } = this;
-    const whiteSlots: { x: number; y: number; z: number }[] = [];
-    const blackSlots: { x: number; y: number; z: number }[] = [];
+    const whiteSlots: CheckerSlot[] = [];
+    const blackSlots: CheckerSlot[] = [];
     for (let p = 1; p <= 24; p += 1) {
       const value = Math.trunc(position.points[p - 1] ?? 0);
       if (value > 0) {
-        for (const s of pointStackPositions(layout, p, value)) whiteSlots.push(s);
+        for (const s of pointStackPositions(layout, p, value)) whiteSlots.push({ x: s.x, y: s.y, z: s.z, zone: 'point' });
       } else if (value < 0) {
-        for (const s of pointStackPositions(layout, p, -value)) blackSlots.push(s);
+        for (const s of pointStackPositions(layout, p, -value)) blackSlots.push({ x: s.x, y: s.y, z: s.z, zone: 'point' });
       }
     }
     const barWhite = Math.max(0, Math.trunc(position.bar[0] ?? 0));
     const barBlack = Math.max(0, Math.trunc(position.bar[1] ?? 0));
     const offWhite = Math.max(0, Math.trunc(position.off[0] ?? 0));
     const offBlack = Math.max(0, Math.trunc(position.off[1] ?? 0));
-    for (const s of barStackPositions(layout, 'white', barWhite)) whiteSlots.push(s);
-    for (const s of barStackPositions(layout, 'black', barBlack)) blackSlots.push(s);
-    for (const s of offStackPositions(layout, 'white', offWhite)) whiteSlots.push(s);
-    for (const s of offStackPositions(layout, 'black', offBlack)) blackSlots.push(s);
+    for (const s of barStackPositions(layout, 'white', barWhite)) whiteSlots.push({ x: s.x, y: s.y, z: s.z, zone: 'bar' });
+    for (const s of barStackPositions(layout, 'black', barBlack)) blackSlots.push({ x: s.x, y: s.y, z: s.z, zone: 'bar' });
+    for (const s of offStackPositions(layout, 'white', offWhite)) whiteSlots.push({ x: s.x, y: s.y, z: s.z, zone: 'off' });
+    for (const s of offStackPositions(layout, 'black', offBlack)) blackSlots.push({ x: s.x, y: s.y, z: s.z, zone: 'off' });
 
-    this.assignCheckerPool(this.whiteCheckers, whiteSlots, this.whitePlacement, 0);
-    this.assignCheckerPool(this.blackCheckers, blackSlots, this.blackPlacement, 1);
+    this.assignCheckerPool(this.whiteCheckers, whiteSlots, this.whitePlacement, 0, animate);
+    this.assignCheckerPool(this.blackCheckers, blackSlots, this.blackPlacement, 1, animate);
     this.shadowDirty = true;
   }
 
   private assignCheckerPool(
     pool: THREE.Object3D[],
-    slots: { x: number; y: number; z: number }[],
+    slots: CheckerSlot[],
     placement: Placement,
     seed: number,
+    animate: boolean,
   ): void {
     const count = Math.min(pool.length, slots.length);
+    const targets = slots.map(
+      (slot) => new THREE.Vector3(slot.x + placement.offX, slot.y + placement.offY, slot.z + placement.offZ),
+    );
+    const meshSet = new Set(pool);
+    this.checkerAnims = this.checkerAnims.filter((anim) => !meshSet.has(anim.mesh));
+    const safeAnimate = animate && !this.reduceMotion;
+
+    if (!safeAnimate) {
+      for (let i = 0; i < count; i += 1) {
+        const mesh = pool[i];
+        mesh.visible = true;
+        mesh.position.copy(targets[i]);
+        mesh.rotation.y = ((i * 2.399963229728653 + seed * 1.37) % (Math.PI * 2)) - Math.PI;
+        mesh.scale.setScalar(placement.scale);
+        mesh.userData.checkerZone = slots[i].zone;
+      }
+      for (let i = count; i < pool.length; i += 1) {
+        pool[i].visible = false;
+        pool[i].userData.checkerZone = undefined;
+      }
+      return;
+    }
+
+    // Nearest-neighbour matching keeps stationary checkers in place and moves
+    // the checker(s) that actually changed points. This avoids reshuffling
+    // every stack index after one move.
+    const pairs: { meshIndex: number; slotIndex: number; distance: number }[] = [];
+    for (let i = 0; i < count; i += 1) {
+      if (!pool[i].visible) continue;
+      for (let j = 0; j < count; j += 1) {
+        pairs.push({ meshIndex: i, slotIndex: j, distance: pool[i].position.distanceToSquared(targets[j]) });
+      }
+    }
+    pairs.sort(
+      (a, b) =>
+        a.distance - b.distance || a.meshIndex - b.meshIndex || a.slotIndex - b.slotIndex,
+    );
+    const meshUsed = new Set<number>();
+    const slotUsed = new Set<number>();
+    const assignment = new Map<number, number>();
+    for (const pair of pairs) {
+      if (meshUsed.has(pair.meshIndex) || slotUsed.has(pair.slotIndex)) continue;
+      meshUsed.add(pair.meshIndex);
+      slotUsed.add(pair.slotIndex);
+      assignment.set(pair.meshIndex, pair.slotIndex);
+      if (assignment.size === count) break;
+    }
+
     for (let i = 0; i < count; i += 1) {
       const mesh = pool[i];
-      const slot = slots[i];
+      const slotIndex = assignment.get(i) ?? i;
+      const target = targets[slotIndex];
+      const slot = slots[slotIndex];
       mesh.visible = true;
-      mesh.position.set(
-        slot.x + placement.offX,
-        slot.y + placement.offY,
-        slot.z + placement.offZ,
-      );
       mesh.rotation.y = ((i * 2.399963229728653 + seed * 1.37) % (Math.PI * 2)) - Math.PI;
       mesh.scale.setScalar(placement.scale);
+      if (!meshUsed.has(i)) {
+        mesh.position.copy(target);
+        mesh.userData.checkerZone = slot.zone;
+        continue;
+      }
+      const start = mesh.position.clone();
+      const oldZone = (mesh.userData.checkerZone as CheckerSlot['zone'] | undefined) ?? 'point';
+      mesh.userData.checkerZone = slot.zone;
+      if (start.distanceToSquared(target) <= 1e-8) {
+        mesh.position.copy(target);
+        continue;
+      }
+      const crossingBar = oldZone === 'bar' || slot.zone === 'bar';
+      const crossingOff = slot.zone === 'off' || oldZone === 'off';
+      this.checkerAnims.push({
+        mesh,
+        start,
+        end: target,
+        lift: crossingBar ? 0.55 : crossingOff ? 0.24 : 0.12,
+        zone: slot.zone,
+        t0: performance.now(),
+        dur: crossingBar ? 260 : 210,
+      });
     }
-    for (let i = count; i < pool.length; i += 1) pool[i].visible = false;
+    for (let i = count; i < pool.length; i += 1) {
+      pool[i].visible = false;
+      pool[i].userData.checkerZone = undefined;
+    }
+  }
+
+  private finishCheckerAnims(): void {
+    for (const anim of this.checkerAnims) {
+      anim.mesh.position.copy(anim.end);
+      anim.mesh.userData.checkerZone = anim.zone;
+    }
+    this.checkerAnims = [];
+    this.shadowDirty = true;
+    this.dirty = true;
+  }
+
+  private stepCheckers(now: number): void {
+    if (this.checkerAnims.length === 0) return;
+    const remaining: CheckerAnim[] = [];
+    for (const anim of this.checkerAnims) {
+      const u = clamp01((now - anim.t0) / anim.dur);
+      const e = easeOutCubic(u);
+      anim.mesh.position.lerpVectors(anim.start, anim.end, e);
+      anim.mesh.position.y += Math.sin(Math.PI * u) * anim.lift;
+      if (u >= 1) {
+        anim.mesh.position.copy(anim.end);
+        anim.mesh.userData.checkerZone = anim.zone;
+      } else {
+        remaining.push(anim);
+      }
+    }
+    this.checkerAnims = remaining;
   }
 
   /* ---------------------------------------------------------------- */
@@ -1742,19 +1864,25 @@ export class TableScene {
       this.cameraAnim !== null ||
       this.dieAnims[0] !== null ||
       this.dieAnims[1] !== null ||
-      this.cubeAnim !== null;
+      this.cubeAnim !== null ||
+      this.checkerAnims.length > 0;
     const piecesAnimating =
-      this.dieAnims[0] !== null || this.dieAnims[1] !== null || this.cubeAnim !== null;
+      this.dieAnims[0] !== null ||
+      this.dieAnims[1] !== null ||
+      this.cubeAnim !== null ||
+      this.checkerAnims.length > 0;
     this.stepCamera(now);
     this.stepDice(now);
     this.stepCube(now);
+    this.stepCheckers(now);
     if (this.controls.enabled) this.controls.update();
     if (piecesAnimating) this.shadowDirty = true;
     const stillAnimating =
       this.cameraAnim !== null ||
       this.dieAnims[0] !== null ||
       this.dieAnims[1] !== null ||
-      this.cubeAnim !== null;
+      this.cubeAnim !== null ||
+      this.checkerAnims.length > 0;
 
     const t = now * 0.001;
     const highlightsAlive =

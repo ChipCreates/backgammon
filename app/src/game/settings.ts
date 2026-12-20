@@ -16,6 +16,8 @@ export interface Settings {
   sound: boolean;
   /** Tumble dice on each roll (nonce passed to BoardScene). */
   diceAnimation: boolean;
+  /** Snap checker slides, bar-entry arcs, camera glides and dice instead. */
+  reduceMotion: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -25,6 +27,7 @@ export const DEFAULT_SETTINGS: Settings = {
   highlights: true,
   sound: true,
   diceAnimation: true,
+  reduceMotion: false,
 };
 
 export const CAMERA_PRESETS: readonly CameraPreset[] = ['iso', 'top', 'low'];
@@ -52,6 +55,7 @@ export function sanitizeSettings(raw: unknown): Settings {
     highlights: bool('highlights', DEFAULT_SETTINGS.highlights),
     sound: bool('sound', DEFAULT_SETTINGS.sound),
     diceAnimation: bool('diceAnimation', DEFAULT_SETTINGS.diceAnimation),
+    reduceMotion: bool('reduceMotion', DEFAULT_SETTINGS.reduceMotion),
   };
 }
 

@@ -331,6 +331,7 @@ describe('settings sanitisation + persistence', () => {
   it('falls back to defaults for junk', () => {
     expect(sanitizeSettings(null)).toEqual(DEFAULT_SETTINGS);
     expect(sanitizeSettings({ shadows: 'yes', camera: 'bird', sound: 0 })).toEqual(DEFAULT_SETTINGS);
+    expect(sanitizeSettings({ reduceMotion: true }).reduceMotion).toBe(true);
     expect(sanitizeSettings({ shadows: false, camera: 'top', sound: false })).toMatchObject({
       shadows: false,
       camera: 'top',

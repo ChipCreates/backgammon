@@ -182,6 +182,11 @@ export function About({ activeProfileName }: AboutProps) {
                   bounded to a short search.
                 </li>
                 <li>
+                  <strong>Motion &amp; sound:</strong> checker slides, hit/bar-entry arcs, dice and camera moves can be
+                  snapped via Settings → Reduce motion or the system reduced-motion preference. Sound is synthesized
+                  locally with Web Audio after the first gesture; no audio files or network requests are used.
+                </li>
+                <li>
                   <strong>Hints &amp; move review:</strong> the optional Hint button uses the Hard engine evaluator
                   without changing the game or results; after a game, completed turns are compared with the engine’s
                   preferred play and drops of 8+ evaluation points are flagged as blunders in the move review and

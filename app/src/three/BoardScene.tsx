@@ -136,6 +136,7 @@ function buildState(props: BoardSceneProps): BoardSceneState {
     shadows: props.shadows,
     toneMapping: props.toneMapping,
     highlights: props.highlights,
+    reduceMotion: props.reduceMotion,
   };
 }
 
@@ -260,6 +261,7 @@ export function BoardScene(props: BoardSceneProps): React.JSX.Element {
       shadows: props.shadows,
       toneMapping: props.toneMapping,
       highlights: props.highlights,
+      reduceMotion: props.reduceMotion,
     });
   }, [
     props.position,
@@ -273,6 +275,7 @@ export function BoardScene(props: BoardSceneProps): React.JSX.Element {
     props.shadows,
     props.toneMapping,
     props.highlights,
+    props.reduceMotion,
   ]);
 
   const ready = status === 'ready';
