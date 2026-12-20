@@ -4,7 +4,7 @@ An offline, local-table backgammon game with a photoreal 3D board built from the
 user's texture pack in Blender/Cycles and rendered in Three.js, wrapped in the
 Tabula HUD adapted from the Stitch designs.
 
-![Tabula — walnut and emerald table](docs/screenshots/desktop-table.png)
+![Tabula Backgammon on desktop, tablet and phone](docs/screenshots/tabula-every-screen.webp)
 
 ## Screenshots
 
