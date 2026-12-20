@@ -586,6 +586,10 @@ docs/                   rules, architecture, ADRs, 3D art direction/pipeline
   script; the original `.rules` §11 "do not commit generated files" clause was
   written before the 3D layer and this exception is recorded for the
   orchestrator rather than hidden.
+- **Brand artwork:** the app icon (`assets/raw/brand/tabula_icon.webp`) and
+  word art (`assets/raw/brand/tabula_wordart.webp`) were supplied by the project
+  owner on 2026-12-20 for the Linux/Android icons and the README cross-device
+  composite. Their generating tool/model/licence are unknown.
 - **Material names:** The names used by the 3D layer (`FrameWalnut`,
   `EmeraldFelt`, `OakPoint`, `CheckerLight`, …) are 3D material slot names for
   the user-approved textures. The historical `MANIFEST.tsv` `SEMANTIC_NAME`
