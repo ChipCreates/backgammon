@@ -1,5 +1,6 @@
 import { Component, lazy, Suspense, type ReactNode } from 'react';
 import type { BoardSceneProps } from '../../three';
+import { loadBoardScene } from './sceneLoader';
 
 /**
  * Scene adapter: the app-facing BoardScene from app/src/three (three-scene).
@@ -13,7 +14,7 @@ import type { BoardSceneProps } from '../../three';
  */
 export type BoardStageProps = BoardSceneProps;
 
-const BoardScene = lazy(() => import('../../three').then((m) => ({ default: m.BoardScene })));
+const BoardScene = lazy(() => loadBoardScene().then((m) => ({ default: m.BoardScene })));
 
 interface BoundaryProps {
   onError?: (message: string) => void;

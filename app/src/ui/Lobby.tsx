@@ -26,6 +26,7 @@ import { hardwareCopy } from './hardwareUi';
 import { Icon } from './Icon';
 import { SiteFooter } from './SiteFooter';
 import { SiteHeader } from './SiteHeader';
+import { scheduleBoardScenePrefetch } from './table/sceneLoader';
 
 interface LobbyProps {
   query: AppQuery;
@@ -113,6 +114,10 @@ export function Lobby({
   const atCapacity = tables.tables.length >= MAX_TABLES;
   const hw = hardwareCopy(hardware);
   const records = tables.tables;
+
+  // Warm the lazily-loaded 3D scene once the Lobby is idle, so starting a table
+  // does not wait for the Three.js chunk to arrive.
+  useEffect(() => scheduleBoardScenePrefetch(), []);
 
   // Keep the hotseat selection valid if the active profile (and therefore the
   // list of other profiles) changes while the Lobby stays mounted.
