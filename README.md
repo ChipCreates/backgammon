@@ -146,8 +146,9 @@ GPU FPS remains unmeasured).
   names they began with (shown in each table row and in the "How names work"
   note on the Profiles screen). This keeps a table record self-contained.
 - **Local tables**: every started match is a table, autosaved after every
-  action; up to **8** tables are kept in `localStorage` under
-  `tabula.tables.v1`. The Lobby list shows captured names, mode, target,
+  action; up to **8** tables are kept under `tabula.tables.v1` — in browser
+  `localStorage` on the web and in the app’s SQLite database on Linux. The Lobby
+  list shows captured names, mode, target,
   score, game number, phase/turn and relative save age. **Open table** restores
   the exact saved state; **Terminate** opens an accessible confirmation dialog
   (Cancel keeps it; Terminate removes only that table and closes the live
@@ -236,9 +237,24 @@ in-progress games persist locally.
 ## Native Linux shell (Tauri 2)
 
 The Tauri 2 wrapper in `app/src-tauri` embeds the production web build
-(`app/dist`) in a native WebKitGTK window. The wrapper is currently thin: it
-exposes the PRNG parity command; game logic and storage still run in
-wasm/`localStorage`.
+(`app/dist`) in a native WebKitGTK window. Game logic still runs in wasm; the
+shell exposes the PRNG parity command and owns local persistence:
+
+- **Web:** `createPlatformBridge()` returns the existing localStorage bridge.
+  The web build and its data keys are unchanged.
+- **Linux desktop:** the same call selects a SQLite-backed `StorageAdapter` that
+  loads one snapshot at boot and write-through saves through the
+  `storage_snapshot` / `storage_set` / `storage_remove` IPC commands.
+- **Database:** Tauri’s app data directory holds `tabula.sqlite3` (on Linux
+  normally `~/.local/share/com.deepforge.tabula/tabula.sqlite3`). SQLite 3 is
+  bundled via `rusqlite`; the schema is one `storage_entries(key, value,
+  updated_at)` table plus `PRAGMA user_version = 1`, with WAL enabled. Existing
+  `tabula.*` JSON documents are stored under their existing keys, so domain
+  stores are unchanged.
+- **Upgrade path:** if the SQLite database is empty on a native first run, any
+  `tabula.*` / `tavla3d.*` keys left in the WebView’s localStorage by
+  pre-SQLite builds are imported and removed. Background write failures surface
+  as a local-data notice; a failed database open shows a boot error.
 
 ```bash
 just shell-bundle
@@ -255,9 +271,11 @@ librsvg, patchelf). A verified x86_64 build produced:
 - `target/release/bundle/appimage/Tabula_0.1.0_amd64.AppImage`
 - `target/release/bundle/pacman/Tabula_0.1.0_x86_64.tar.gz`
 
-The binary and AppImage were smoke-launched on a local display. CI still
-builds only the debug shell (`cargo build -p bg-tauri`); release bundles are
-local for now. Android packaging and native SQLite storage are separate tasks.
+The binary and AppImage were smoke-launched on a local display with an isolated
+home; both created `tabula.sqlite3`, wrote the settings, tables and results
+stores, and the native binary kept them across a restart. CI still builds only
+the debug shell (`cargo build -p bg-tauri`); release bundles are local for now.
+Android packaging and Android validation are separate tasks.
 
 ## Match features
 
