@@ -32,6 +32,15 @@ interface SettingsProps {
   onReload: () => void;
 }
 
+const SWATCHES: { key: string; label: string }[] = [
+  { key: 'walnut', label: 'Walnut frame' },
+  { key: 'emerald', label: 'Emerald baize' },
+  { key: 'oak', label: 'Honey oak points' },
+  { key: 'roast', label: 'Roasted walnut points' },
+  { key: 'ivory', label: 'Ivory checkers' },
+  { key: 'ebony', label: 'Ebony checkers' },
+];
+
 const MATERIALS: { label: string; value: string }[] = [
   { label: 'Frame', value: 'Walnut' },
   { label: 'Playing surface', value: 'Emerald baize' },
@@ -230,10 +239,10 @@ export function Settings({
               </article>
             </section>
 
-            <aside className="settings-col" aria-label="Active material set">
+            <aside className="settings-col" aria-label="Table materials">
               <article className="card material-card">
                 <header className="card-head">
-                  <h2 className="card-title">Active material set</h2>
+                  <h2 className="card-title">Table materials</h2>
                   <span className="material-tag mono">Walnut &amp; emerald</span>
                 </header>
                 <div className="material-visual">
@@ -248,6 +257,17 @@ export function Settings({
                     <BoardArt className="hero-art" />
                   )}
                 </div>
+                <div className="swatch-grid">
+                  {SWATCHES.map((swatch) => (
+                    <div key={swatch.key} className="swatch">
+                      <span className={`swatch-tile swatch-tile--${swatch.key}`} aria-hidden="true" />
+                      <span className="swatch-label">{swatch.label}</span>
+                    </div>
+                  ))}
+                </div>
+                <p className="materials-note">
+                  Photograph-based PBR materials authored for this table, lit live in the 3D scene.
+                </p>
                 <dl className="material-list">
                   {MATERIALS.map((row) => (
                     <div key={row.label} className="material-row">

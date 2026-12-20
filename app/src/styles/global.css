@@ -953,13 +953,8 @@ button {
   color: var(--on-surface-variant);
 }
 
-.materials-card,
 .note-card {
   padding: 18px;
-}
-
-.materials-card .card-head {
-  margin-bottom: 12px;
 }
 
 .swatch-grid {

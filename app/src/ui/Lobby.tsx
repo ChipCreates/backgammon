@@ -47,15 +47,6 @@ interface LobbyProps {
   hardware: HardwareProfile;
 }
 
-const SWATCHES: { key: string; label: string }[] = [
-  { key: 'walnut', label: 'Walnut frame' },
-  { key: 'emerald', label: 'Emerald baize' },
-  { key: 'oak', label: 'Honey oak points' },
-  { key: 'roast', label: 'Roasted walnut points' },
-  { key: 'ivory', label: 'Ivory checkers' },
-  { key: 'ebony', label: 'Ebony checkers' },
-];
-
 const FEATURES: { icon: 'dice' | 'bearOff' | 'trophy'; title: string; body: string }[] = [
   {
     icon: 'dice',
@@ -77,7 +68,7 @@ const FEATURES: { icon: 'dice' | 'bearOff' | 'trophy'; title: string; body: stri
 /**
  * Lobby: honest local-table hero, named setup (active profile, hotseat player 2
  * or named computer opponent), the multi-table "Local tables" list with
- * open/terminate, material swatches and hardware status.
+ * open/terminate and hardware status.
  */
 export function Lobby({
   query,
@@ -512,24 +503,6 @@ export function Lobby({
           </section>
 
           <aside className="lobby-side" aria-label="Table details">
-            <article className="card materials-card">
-              <header className="card-head">
-                <h2 className="card-title">Board materials</h2>
-                <span className="material-tag mono">Walnut &amp; emerald</span>
-              </header>
-              <div className="swatch-grid">
-                {SWATCHES.map((swatch) => (
-                  <div key={swatch.key} className="swatch">
-                    <span className={`swatch-tile swatch-tile--${swatch.key}`} aria-hidden="true" />
-                    <span className="swatch-label">{swatch.label}</span>
-                  </div>
-                ))}
-              </div>
-              <p className="materials-note">
-                Photograph-based PBR materials authored for this table, lit live in the 3D scene.
-              </p>
-            </article>
-
             <article className="card hardware-card" aria-label="Graphics hardware">
               <div className="hardware-row">
                 <span className="hardware-icon" aria-hidden="true">
