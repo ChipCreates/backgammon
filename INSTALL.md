@@ -10,12 +10,14 @@ This page covers running Tabula from source, building native apps and developing
 
 | Platform | How |
 |---|---|
-| Web / PWA | Open the link above, or build it yourself ([below](#web-development-server)) |
-| Linux | Build `.deb`, `.rpm`, AppImage and pacman packages with `just shell-bundle` |
-| Android | Build an arm64-v8a APK with `just android-apk` |
-| Windows / macOS | CI builds and tests on both, but no packaged releases are published yet |
+| Web / PWA | Open the link above, use the release PWA zip, or build it yourself ([below](#web-development-server)) |
+| Linux | Download the release AppImage, `.deb`, `.rpm` or pacman package, or build with `just shell-bundle` |
+| Android | Download the signed arm64-v8a APK from Releases, or build with `just android-apk` |
+| Windows | Download the MSI or NSIS installer from Releases (unsigned) |
+| macOS | Download the universal DMG from Releases (unsigned; Apple Silicon and Intel) |
+| iOS | No native build; use the web/PWA app |
 
-Prebuilt downloads are not published yet.
+Prebuilt downloads are on [GitHub Releases](https://github.com/ChipCreates/backgammon/releases/latest). Each release includes Linux, Windows, macOS, Android and Web/PWA assets plus `SHA256SUMS`. Windows and macOS packages are currently unsigned, so SmartScreen or Gatekeeper may warn. The Android APK is signed with the project's local release key.
 
 ## Prerequisites
 
@@ -79,7 +81,7 @@ Output, for x86_64:
 
 **Where your data lives:** the desktop app stores everything in a bundled SQLite database, `tabula.sqlite3`, in Tauri's app data directory (on Linux, normally `~/.local/share/com.deepforge.tabula/`). The browser version uses `localStorage`. Either way, nothing leaves your device.
 
-CI builds only the debug desktop shell. Release bundles are built locally for now.
+CI builds and tests the debug desktop shell. Tagged releases are built by `.github/workflows/release.yml`; see [RELEASING.md](RELEASING.md) for the release process and required signing secrets.
 
 ## Android (Tauri 2)
 
@@ -95,7 +97,7 @@ This rebuilds wasm and the frontend, then runs `npm run tauri android build -- -
 
 **Prerequisites:** the Rust Android targets from `rust-toolchain.toml`, Node 24, JDK 17, Android SDK platform 37 with build-tools, NDK 28.2.13676358 and a release keystore.
 
-**Signing:** the keystore is not in the repository. Create `gen/android/keystore.properties` (gitignored) pointing at a keystore you keep outside the repo, and back it up, because updates must be signed with the same key. This is a local release key, not a Play Store upload key.
+**Signing:** the keystore is not in the repository. Create `gen/android/keystore.properties` (gitignored) pointing at a keystore you keep outside the repo, and back it up, because updates must be signed with the same key. This is a local release key, not a Play Store upload key. For tagged releases, the same key is provided to the release workflow through GitHub secrets; see [RELEASING.md](RELEASING.md).
 
 The build has been tested on a Motorola Edge 2025 (Android 16) and a 7-inch ONN tablet running LineageOS 24 (Android 17). No AAB, Play Store upload or non-arm64 builds exist.
 
@@ -176,3 +178,9 @@ Editable Blender sources, raw art and asset-generation tooling are kept outside 
 ## Contributing
 
 Issues and pull requests are welcome. Run `just check` (or the commands under [Development](#development)) before opening a PR.
+
+## Releasing
+
+Releases are built and published by `.github/workflows/release.yml` when a `v*` tag is pushed. The workflow verifies the tag against `Cargo.toml` and `app/package.json`, then builds Linux, Windows, universal macOS, signed Android and Web/PWA assets and publishes them with checksums.
+
+See [RELEASING.md](RELEASING.md) for version bumps, tag creation, required signing secrets and the asset list.

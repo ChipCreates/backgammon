@@ -69,6 +69,10 @@ shell-build: web-build
 shell-bundle: wasm web-build
 	cd app && npm run tauri build
 
+## Universal macOS release bundle (arm64 + x64). Use on a Mac.
+shell-bundle-universal: wasm web-build
+	cd app && npm run tauri build -- --target universal-apple-darwin
+
 ## --- Android ---------------------------------------------------------------
 
 ## Signed arm64-v8a release APK. Needs the Android SDK/NDK, JDK 17 and the

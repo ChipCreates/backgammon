@@ -4,9 +4,22 @@
 
 Tabula is an offline backgammon game with a photoreal 3D board. Play a friend on the same device, or take on a local computer opponent. There are no accounts, no servers and no tracking. Your profiles, saved matches and results stay on your device.
 
-[**Play in your browser**](https://chipcreates.github.io/backgammon/) · [How to play](#how-to-play) · [Install and build](INSTALL.md)
+[**Play in your browser**](https://chipcreates.github.io/backgammon/) · [**Download a release**](https://github.com/ChipCreates/backgammon/releases/latest) · [How to play](#how-to-play) · [Install and build](INSTALL.md)
 
 ![Tabula Backgammon on desktop, tablet and phone](docs/screenshots/tabula-every-screen.webp)
+
+## Download
+
+Prebuilt releases are published on [GitHub Releases](https://github.com/ChipCreates/backgammon/releases/latest):
+
+- **Linux** — AppImage, `.deb`, `.rpm` and a pacman package
+- **Windows** — MSI and NSIS installers
+- **macOS** — universal DMG for Apple Silicon and Intel
+- **Android** — signed arm64-v8a APK
+- **Web / PWA** — the [browser app](https://chipcreates.github.io/backgammon/) and a zipped PWA build
+- **iOS** — use the PWA; there is no native iOS build yet
+
+Windows and macOS builds are unsigned, so SmartScreen or Gatekeeper may warn. The Android APK is signed with the project's release key.
 
 ## Why Tabula
 

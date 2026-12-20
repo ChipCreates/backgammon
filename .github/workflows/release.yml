@@ -1,0 +1,262 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  NODE_VERSION: "24"
+
+jobs:
+  version:
+    name: Verify release version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tag must match Cargo and package versions
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n1)
+          PKG=$(node -p "require('./app/package.json').version")
+          if [ -z "$VERSION" ] || [ "$VERSION" != "$PKG" ]; then
+            echo "::error::Cargo.toml version '$VERSION' does not match app/package.json '$PKG'"
+            exit 1
+          fi
+          if [ "v$VERSION" != "${GITHUB_REF_NAME}" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match version v$VERSION"
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+  desktop:
+    name: Desktop (${{ matrix.name }})
+    needs: version
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux
+            os: ubuntu-latest
+            command: just shell-bundle
+          - name: windows
+            os: windows-latest
+            command: just shell-bundle
+          - name: macos-universal
+            os: macos-latest
+            command: just shell-bundle-universal
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-pack
+
+      - uses: extractions/setup-just@v2
+
+      - name: Install Tauri Linux dependencies
+        if: matrix.name == 'linux'
+        shell: bash
+        run: >-
+          sudo apt-get update &&
+          sudo apt-get install -y
+          libwebkit2gtk-4.1-dev
+          libsoup-3.0-dev
+          libjavascriptcoregtk-4.1-dev
+          librsvg2-dev
+          libgtk-3-dev
+          patchelf
+          rpm
+
+      - name: Add universal macOS Rust targets
+        if: matrix.name == 'macos-universal'
+        shell: bash
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+
+      - name: Build release bundles
+        shell: bash
+        run: ${{ matrix.command }}
+
+      - name: Collect release assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+          case "${{ matrix.name }}" in
+            linux)
+              find target/release/bundle -type f \( -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' -o -name '*.tar.gz' \) -exec cp -v {} release-assets/ \;
+              ;;
+            windows)
+              find target/release/bundle -type f \( -name '*.msi' -o -name '*.exe' \) -exec cp -v {} release-assets/ \;
+              ;;
+            macos-universal)
+              find target -type f -name '*.dmg' -exec cp -v {} release-assets/ \;
+              ;;
+          esac
+          test -n "$(ls -A release-assets)"
+          ls -lh release-assets
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.name }}
+          path: release-assets/*
+          if-no-files-found: error
+
+  android:
+    name: Android (arm64-v8a)
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-pack
+
+      - uses: extractions/setup-just@v2
+
+      - name: Add Android Rust target
+        shell: bash
+        run: rustup target add aarch64-linux-android
+
+      - name: Install Android SDK and NDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platforms;android-37.0" "build-tools;37.0.0" "platform-tools" "ndk;28.2.13676358"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+
+      - name: Configure Android release signing
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ]; then
+            echo "::error::Missing Android signing secrets (ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS)"
+            exit 1
+          fi
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/tabula-release.jks"
+          chmod 600 "$RUNNER_TEMP/tabula-release.jks"
+          {
+            printf 'password=%s\n' "$KEYSTORE_PASSWORD"
+            printf 'keyAlias=%s\n' "$KEY_ALIAS"
+            printf 'storeFile=%s\n' "$RUNNER_TEMP/tabula-release.jks"
+          } > app/src-tauri/gen/android/keystore.properties
+
+      - name: Build signed APK
+        shell: bash
+        run: just android-apk
+
+      - name: Collect APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+          cp app/src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk \
+            "release-assets/Tabula-${GITHUB_REF_NAME#v}-arm64.apk"
+          ls -lh release-assets
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: release-assets/*
+          if-no-files-found: error
+
+  pwa:
+    name: Web / PWA
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-pack
+
+      - uses: extractions/setup-just@v2
+
+      - name: Build PWA
+        shell: bash
+        run: just pwa-build
+
+      - name: Package PWA
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+          (cd app && zip -qr "../release-assets/Tabula-${GITHUB_REF_NAME#v}-pwa.zip" dist)
+          ls -lh release-assets
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pwa
+          path: release-assets/*
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub Release
+    needs: [version, desktop, android, pwa]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd release-assets
+          sha256sum * > SHA256SUMS
+          ls -lh
+
+      - name: Create or update release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: Tabula ${{ needs.version.outputs.version }}
+          generate_release_notes: true
+          files: release-assets/*
