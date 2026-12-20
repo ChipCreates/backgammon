@@ -66,6 +66,13 @@ shell-build: web-build
 shell-bundle: wasm web-build
 	cd app && npm run tauri build
 
+## --- Android ---------------------------------------------------------------
+
+## Signed arm64-v8a release APK. Needs the Android SDK/NDK, JDK 17 and the
+## gitignored gen/android/keystore.properties (see README, Android release).
+android-apk: wasm web-build
+	cd app && npm run tauri android build -- --apk --target aarch64
+
 ## --- Visual regression --------------------------------------------------------
 
 webgl-install:

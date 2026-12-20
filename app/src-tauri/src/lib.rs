@@ -86,6 +86,7 @@ fn storage_remove(state: State<'_, StorageState>, key: String) -> Result<(), Str
     state.with_conn(|conn| storage::remove(conn, &key))
 }
 
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .setup(|app| {
