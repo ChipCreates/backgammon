@@ -29,6 +29,15 @@ export const ADAPTIVE_FRAME_TARGET_MS = 30;
 export const ADAPTIVE_GPU_TARGET_MS = 30;
 /** Cumulative slow animation time before quality is reduced. */
 export const ADAPTIVE_SUSTAIN_MS = 2500;
+/** Legal-move highlight pulse at normal focus/power. */
+export const HIGHLIGHT_PULSE_MS = 55;
+/** Slower highlight pulse when the tab is unfocused or the battery is low. */
+export const HIGHLIGHT_PULSE_SLOW_MS = 250;
+
+/** Pulse interval for the highlight animation; slower when attention or power is limited. */
+export function highlightPulseMs(focused: boolean, lowPower: boolean): number {
+  return focused && !lowPower ? HIGHLIGHT_PULSE_MS : HIGHLIGHT_PULSE_SLOW_MS;
+}
 const EMA_ALPHA = 0.2;
 const MAX_SAMPLE_MS = 1000;
 

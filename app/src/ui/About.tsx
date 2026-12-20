@@ -166,8 +166,9 @@ export function About({ activeProfileName }: AboutProps) {
                   pacing stays slow (measured from real frame intervals and, where available, GPU timer queries) it
                   automatically reduces render scale, shadow detail, highlight motion and orbit inertia. On software WebGL
                   (for example headless SwiftShader or a machine without GPU acceleration) it uses the reduced-effects
-                  fallback from the start. See Settings → Graphics &amp; lighting for what was detected and the adaptive
-                  state on this device.
+                  fallback from the start. The highlight pulse slows when the tab is unfocused or the device reports a low
+                  battery. See Settings → Graphics &amp; lighting for what was detected and the adaptive state on this
+                  device.
                 </li>
                 <li>
                   <strong>Real-GPU performance is unverified</strong> in the build environment this release was prepared

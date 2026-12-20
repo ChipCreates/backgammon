@@ -42,7 +42,11 @@ jobs:
 
       # --- WASM (before frontend types/tests: they import the generated pkg) ---
       - name: WASM build (web target)
-        run: wasm-pack build crates/bg-wasm --target web
+        shell: bash
+        run: |
+          set -o pipefail
+          wasm-pack build crates/bg-wasm --target web 2>&1 | tee wasm-build.log
+          grep -q 'wasm-opt' wasm-build.log
 
       - name: WASM build (nodejs target, for frontend tests)
         run: wasm-pack build crates/bg-wasm --target nodejs --out-dir pkg-node

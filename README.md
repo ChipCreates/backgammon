@@ -11,7 +11,7 @@ Tabula is an offline backgammon game with a photoreal 3D board. Play a friend on
 ## Why Tabula
 
 - **A board worth looking at.** The board, checkers, dice and cube were authored in Blender/Cycles and are rendered live in Three.js. Orbit, zoom and switch between iso, top and low camera views.
-- **Adaptive quality.** The scene measures real animation frame pacing (and GPU timer queries where the browser exposes them) and steps down render scale, shadow detail, highlight motion and orbit inertia if frames stay slow.
+- **Adaptive quality.** The scene measures real animation frame pacing (and GPU timer queries where the browser exposes them) and steps down render scale, shadow detail, highlight motion and orbit inertia if frames stay slow. The highlight pulse also slows when the tab is unfocused or the device reports a low battery.
 - **Real matches.** Opening roll, bar entry, hitting, bear-off, gammons, backgammons and the doubling cube, played to 3, 5, 7 or 11 points.
 - **Private by design.** Everything lives on your device. Export a JSON backup, import it back, or wipe it all from Settings → Your data.
 - **Play anywhere.** Desktop, tablet and phone layouts, an installable offline web app, and native desktop and Android builds.

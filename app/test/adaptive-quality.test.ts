@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { ADAPTIVE_FRAME_TARGET_MS, AdaptiveQualityMonitor } from '../src/platform/adaptiveQuality';
+import {
+  ADAPTIVE_FRAME_TARGET_MS,
+  AdaptiveQualityMonitor,
+  HIGHLIGHT_PULSE_MS,
+  HIGHLIGHT_PULSE_SLOW_MS,
+  highlightPulseMs,
+} from '../src/platform/adaptiveQuality';
 
 const frames = (monitor: AdaptiveQualityMonitor, intervalMs: number, count: number): boolean => {
   let reduced = false;
@@ -47,6 +53,13 @@ describe('AdaptiveQualityMonitor', () => {
     expect(reduced).toBe(true);
     expect(monitor.state()).toMatchObject({ mode: 'reduced', gpuMs: 42 });
     expect(monitor.state().reason).toContain('GPU time');
+  });
+
+  it('slows the highlight pulse when unfocused or on low power', () => {
+    expect(highlightPulseMs(true, false)).toBe(HIGHLIGHT_PULSE_MS);
+    expect(highlightPulseMs(false, false)).toBe(HIGHLIGHT_PULSE_SLOW_MS);
+    expect(highlightPulseMs(true, true)).toBe(HIGHLIGHT_PULSE_SLOW_MS);
+    expect(highlightPulseMs(false, true)).toBe(HIGHLIGHT_PULSE_SLOW_MS);
   });
 
   it('ignores invalid samples', () => {

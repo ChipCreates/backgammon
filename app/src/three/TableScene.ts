@@ -82,7 +82,11 @@ import {
   type HighlightState,
 } from './selection';
 import type { BoardSceneState, CameraPreset, LocationDto, MoveDto } from './types';
-import { AdaptiveQualityMonitor, type AdaptiveQualityState } from '../platform/adaptiveQuality';
+import {
+  AdaptiveQualityMonitor,
+  highlightPulseMs,
+  type AdaptiveQualityState,
+} from '../platform/adaptiveQuality';
 
 export interface TableSceneCalls {
   onReady: () => void;
@@ -99,6 +103,14 @@ export interface TableSceneCalls {
 interface DisjointTimerQueryExt {
   readonly TIME_ELAPSED_EXT: number;
   readonly GPU_DISJOINT_EXT: number;
+}
+
+/** Minimal Battery Status API shape (not in lib.dom). */
+interface BatteryLike {
+  readonly charging: boolean;
+  readonly level: number;
+  addEventListener?: (type: string, listener: () => void) => void;
+  removeEventListener?: (type: string, listener: () => void) => void;
 }
 
 export interface TableSceneOptions {
@@ -304,6 +316,8 @@ export class TableScene {
   private readonly gl: WebGL2RenderingContext;
   private readonly gpuTimerExt: DisjointTimerQueryExt | null;
   private pendingGpuQuery: WebGLQuery | null = null;
+  private lowPower = false;
+  private batteryCleanup: (() => void) | null = null;
   private readonly lastCamPos = new THREE.Vector3(NaN, NaN, NaN);
   private readonly lastCamQuat = new THREE.Quaternion(NaN, NaN, NaN, NaN);
   private lastCamFov = -1;
@@ -404,6 +418,29 @@ export class TableScene {
 
     this.raf = requestAnimationFrame(this.tick);
     void this.boot();
+    void this.watchBattery();
+  }
+
+  /** Treat a low, discharging battery as low power; optional and browser-dependent. */
+  private async watchBattery(): Promise<void> {
+    const nav = navigator as Navigator & { getBattery?: () => Promise<BatteryLike> };
+    if (typeof nav.getBattery !== 'function') return;
+    try {
+      const battery = await nav.getBattery();
+      if (this.disposed) return;
+      const update = (): void => {
+        this.lowPower = !battery.charging && battery.level <= 0.2;
+      };
+      update();
+      battery.addEventListener?.('chargingchange', update);
+      battery.addEventListener?.('levelchange', update);
+      this.batteryCleanup = () => {
+        battery.removeEventListener?.('chargingchange', update);
+        battery.removeEventListener?.('levelchange', update);
+      };
+    } catch {
+      // Battery Status API is optional; ignore unavailable/denied.
+    }
   }
 
   /**
@@ -477,6 +514,9 @@ export class TableScene {
     gpuMs: number | null;
     adaptive: string;
     gpuTimer: boolean;
+    focused: boolean;
+    lowPower: boolean;
+    pulseMs: number;
     dirty: boolean;
     software: boolean;
     quality: HardwareQuality;
@@ -489,6 +529,12 @@ export class TableScene {
       gpuMs: this.adaptive.gpuAverageMs,
       adaptive: this.adaptive.mode,
       gpuTimer: this.gpuTimerExt !== null,
+      focused: typeof document.hasFocus === 'function' ? document.hasFocus() : true,
+      lowPower: this.lowPower,
+      pulseMs: highlightPulseMs(
+        typeof document.hasFocus === 'function' ? document.hasFocus() : true,
+        this.lowPower,
+      ),
       dirty: this.dirty,
       software: this.softwareQuality,
       quality: this.quality,
@@ -572,6 +618,8 @@ export class TableScene {
     cancelAnimationFrame(this.raf);
     this.resizeObserver?.disconnect();
     this.resizeObserver = null;
+    this.batteryCleanup?.();
+    this.batteryCleanup = null;
     document.removeEventListener('visibilitychange', this.onVisibilityChange);
     this.controls.removeEventListener('start', this.onControlStart);
     this.controls.removeEventListener('end', this.onControlEnd);
@@ -1718,6 +1766,8 @@ export class TableScene {
     // above ~55 ms gets static highlights, so an idle table costs no frames.
     const slow =
       this.softwareQuality || this.adaptiveReduced || (this.adaptive.frameAverageMs ?? 0) > 55;
+    const focused = typeof document.hasFocus === 'function' ? document.hasFocus() : true;
+    const pulseMs = highlightPulseMs(focused, this.lowPower);
     let pulseNow = false;
     if (highlightsAlive) {
       if (slow) {
@@ -1726,7 +1776,7 @@ export class TableScene {
           this.pulseFrozen = true;
           pulseNow = true;
         }
-      } else if (now - this.lastPulseAt >= 55) {
+      } else if (now - this.lastPulseAt >= pulseMs) {
         this.setPulse(t, false);
         this.lastPulseAt = now;
         this.pulseFrozen = false;
