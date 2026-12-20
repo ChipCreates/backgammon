@@ -82,6 +82,7 @@ import {
   type HighlightState,
 } from './selection';
 import type { BoardSceneState, CameraPreset, LocationDto, MoveDto } from './types';
+import { AdaptiveQualityMonitor, type AdaptiveQualityState } from '../platform/adaptiveQuality';
 
 export interface TableSceneCalls {
   onReady: () => void;
@@ -90,6 +91,14 @@ export interface TableSceneCalls {
   onMove: (move: MoveDto) => void;
   /** Effective hardware profile (probe reconciled with the real renderer). */
   onHardware?: (profile: HardwareProfile) => void;
+  /** Initial measurement state and any adaptive quality reduction. */
+  onAdaptiveQuality?: (state: AdaptiveQualityState) => void;
+}
+
+/** Minimal typing for the WebGL2 timer-query extension (not in lib.dom). */
+interface DisjointTimerQueryExt {
+  readonly TIME_ELAPSED_EXT: number;
+  readonly GPU_DISJOINT_EXT: number;
 }
 
 export interface TableSceneOptions {
@@ -288,6 +297,13 @@ export class TableScene {
   private readonly hardware: HardwareProfile;
   private readonly quality: HardwareQuality;
   private readonly softwareQuality: boolean;
+  // Adaptive quality: real animation frame pacing + GPU timer queries.
+  private readonly adaptive = new AdaptiveQualityMonitor();
+  private adaptiveReduced = false;
+  private lastPerfFrameAt: number | null = null;
+  private readonly gl: WebGL2RenderingContext;
+  private readonly gpuTimerExt: DisjointTimerQueryExt | null;
+  private pendingGpuQuery: WebGLQuery | null = null;
   private readonly lastCamPos = new THREE.Vector3(NaN, NaN, NaN);
   private readonly lastCamQuat = new THREE.Quaternion(NaN, NaN, NaN, NaN);
   private lastCamFov = -1;
@@ -357,7 +373,12 @@ export class TableScene {
     this.hardware = reconcileHardware(probe, identity.renderer, identity.vendor);
     this.quality = hardwareQuality(this.hardware);
     this.softwareQuality = this.quality === 'software';
+    this.gl = this.renderer.getContext() as WebGL2RenderingContext;
+    this.gpuTimerExt = this.softwareQuality
+      ? null
+      : (this.gl.getExtension('EXT_disjoint_timer_query_webgl2') as DisjointTimerQueryExt | null);
     this.calls.onHardware?.(this.hardware);
+    this.calls.onAdaptiveQuality?.(this.adaptive.state());
 
     this.scene.background = new THREE.Color(0x070a08);
     this.scene.fog = new THREE.FogExp2(0x070a08, 0.0042);
@@ -386,12 +407,13 @@ export class TableScene {
   }
 
   /**
-   * OrbitControls with our limits. Damping is disabled on software WebGL so a
-   * drag cannot leave a long low-fps inertial tail; real GPUs keep inertia.
+   * OrbitControls with our limits. Damping is disabled on software WebGL and
+   * after an adaptive reduction so a drag cannot leave a long low-fps inertial
+   * tail; full-quality hardware keeps inertia.
    */
   private createControls(target: THREE.Vector3, enabled: boolean): OrbitControls {
     const controls = new OrbitControls(this.camera, this.canvas);
-    controls.enableDamping = !this.softwareQuality;
+    controls.enableDamping = !this.softwareQuality && !this.adaptiveReduced;
     controls.dampingFactor = 0.085;
     controls.rotateSpeed = 0.55;
     controls.zoomSpeed = 0.65;
@@ -451,6 +473,10 @@ export class TableScene {
   debugStats(): {
     renders: number;
     emaRenderMs: number;
+    frameMs: number | null;
+    gpuMs: number | null;
+    adaptive: string;
+    gpuTimer: boolean;
     dirty: boolean;
     software: boolean;
     quality: HardwareQuality;
@@ -459,6 +485,10 @@ export class TableScene {
     return {
       renders: this.renders,
       emaRenderMs: Number(this.emaRenderMs.toFixed(2)),
+      frameMs: this.adaptive.frameAverageMs,
+      gpuMs: this.adaptive.gpuAverageMs,
+      adaptive: this.adaptive.mode,
+      gpuTimer: this.gpuTimerExt !== null,
       dirty: this.dirty,
       software: this.softwareQuality,
       quality: this.quality,
@@ -827,7 +857,7 @@ export class TableScene {
     key.position.set(-7.0, 13.0, 9.5);
     key.target.position.set(0.3, 0.15, -0.2);
     key.castShadow = true;
-    const shadowSize = shadowMapSize(this.quality, this.usesCompactQuality());
+    const shadowSize = this.shadowSize();
     key.shadow.mapSize.set(shadowSize, shadowSize);
     key.shadow.camera.left = -11.5;
     key.shadow.camera.right = 11.5;
@@ -1561,12 +1591,19 @@ export class TableScene {
     return coarse || (this.container.clientWidth || 0) < 720;
   }
 
+  /** Shadow-map edge length for the current quality / adaptive mode. */
+  private shadowSize(): number {
+    if (this.adaptiveReduced) return this.usesCompactQuality() ? 512 : 1024;
+    return shadowMapSize(this.quality, this.usesCompactQuality());
+  }
+
   private updateSize(): void {
     const width = Math.max(1, Math.round(this.container.clientWidth || 1));
     const height = Math.max(1, Math.round(this.container.clientHeight || 1));
     // Wide hardware: DPR cap 2; compact/coarse hardware: 1.5. Software:
-    // 1.5 narrow/coarse, 1.25 wide. See hardware.ts.
-    const cap = pixelRatioCap(this.quality, this.usesCompactQuality());
+    // 1.5 narrow/coarse, 1.25 wide. Adaptive reduction caps both at 1.25.
+    const baseCap = pixelRatioCap(this.quality, this.usesCompactQuality());
+    const cap = this.adaptiveReduced ? Math.min(baseCap, 1.25) : baseCap;
     const dpr = Math.min(window.devicePixelRatio || 1, cap);
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(width, height, false);
@@ -1593,10 +1630,49 @@ export class TableScene {
   /* ---------------------------------------------------------------- */
 
   private readonly onVisibilityChange = (): void => {
-    if (document.hidden) return;
+    if (document.hidden) {
+      this.lastPerfFrameAt = null;
+      return;
+    }
     // Catch up after the tab was hidden (dice/camera timers may have elapsed).
+    this.lastPerfFrameAt = null;
     this.dirty = true;
   };
+
+  /** Read an in-flight GPU timer query; EXT results are nanoseconds. */
+  private pollGpuQuery(): void {
+    const query = this.pendingGpuQuery;
+    const ext = this.gpuTimerExt;
+    if (query === null || ext === null) return;
+    if (this.gl.getParameter(ext.GPU_DISJOINT_EXT)) {
+      this.gl.deleteQuery(query);
+      this.pendingGpuQuery = null;
+      return;
+    }
+    if (!this.gl.getQueryParameter(query, this.gl.QUERY_RESULT_AVAILABLE)) return;
+    const ns = this.gl.getQueryParameter(query, this.gl.QUERY_RESULT) as number;
+    this.gl.deleteQuery(query);
+    this.pendingGpuQuery = null;
+    if (!Number.isFinite(ns) || ns <= 0) return;
+    if (this.adaptive.observeGpu(ns / 1_000_000)) this.reduceQuality();
+  }
+
+  /** Lower render scale, shadow detail and effects after sustained slow frames. */
+  private reduceQuality(): void {
+    if (this.adaptiveReduced) return;
+    this.adaptiveReduced = true;
+    this.controls.enableDamping = false;
+    this.updateSize();
+    if (this.keyLight !== null) {
+      const size = this.shadowSize();
+      this.keyLight.shadow.mapSize.set(size, size);
+      this.keyLight.shadow.map?.dispose();
+      this.keyLight.shadow.map = null;
+      this.shadowDirty = true;
+    }
+    this.dirty = true;
+    this.calls.onAdaptiveQuality?.(this.adaptive.state());
+  }
 
   /**
    * Frame loop. Rendering is on demand: frames are only drawn when the camera
@@ -1612,6 +1688,7 @@ export class TableScene {
     if (this.disposed) return;
     this.raf = requestAnimationFrame(this.tick);
     if (document.hidden) return;
+    this.pollGpuQuery();
 
     const wasAnimating =
       this.cameraAnim !== null ||
@@ -1637,9 +1714,10 @@ export class TableScene {
       this.state.interactive &&
       (this.state.highlights ?? true) &&
       this.hasVisibleHighlights();
-    // Software WebGL (or a very slow GPU: a render call costing > ~55 ms) gets
-    // static highlights, so an idle table costs no frames at all.
-    const slow = this.softwareQuality || this.emaRenderMs > 55;
+    // Software WebGL, an adaptive reduction, or an animation frame interval
+    // above ~55 ms gets static highlights, so an idle table costs no frames.
+    const slow =
+      this.softwareQuality || this.adaptiveReduced || (this.adaptive.frameAverageMs ?? 0) > 55;
     let pulseNow = false;
     if (highlightsAlive) {
       if (slow) {
@@ -1664,16 +1742,47 @@ export class TableScene {
       this.camera.quaternion.angleTo(this.lastCamQuat) > 1e-4 ||
       Math.abs(this.camera.fov - this.lastCamFov) > 1e-3;
 
+    // Real frame pacing while something is moving: animation presets, dice and
+    // cube motion, or manual orbit/zoom. An idle table's pulse-only frames do
+    // not count as animation.
+    const animatingForPerf = wasAnimating || stillAnimating || camMoved;
+    if (animatingForPerf && !this.softwareQuality) {
+      if (this.lastPerfFrameAt !== null) {
+        const interval = now - this.lastPerfFrameAt;
+        if (interval > 0 && interval < 2000) {
+          if (this.adaptive.observeFrame(interval)) this.reduceQuality();
+        }
+      }
+      this.lastPerfFrameAt = now;
+    } else {
+      this.lastPerfFrameAt = null;
+    }
+
     if (!this.dirty && !wasAnimating && !stillAnimating && !camMoved && !pulseNow) return;
 
     if (this.shadowDirty) {
       this.renderer.shadowMap.needsUpdate = true;
       this.shadowDirty = false;
     }
+    let query: WebGLQuery | null = null;
+    const timerExt = this.gpuTimerExt;
+    const startTimer =
+      timerExt !== null &&
+      this.pendingGpuQuery === null &&
+      !this.adaptiveReduced &&
+      (animatingForPerf || this.renders < 2);
+    if (startTimer) {
+      query = this.gl.createQuery();
+      if (query !== null) this.gl.beginQuery(timerExt.TIME_ELAPSED_EXT, query);
+    }
     const renderStart = performance.now();
     this.renderer.render(this.scene, this.camera);
     const renderCost = performance.now() - renderStart;
     this.emaRenderMs = this.emaRenderMs === 0 ? renderCost : this.emaRenderMs * 0.7 + renderCost * 0.3;
+    if (query !== null && timerExt !== null) {
+      this.gl.endQuery(timerExt.TIME_ELAPSED_EXT);
+      this.pendingGpuQuery = query;
+    }
     this.renders += 1;
     this.dirty = false;
     this.lastCamPos.copy(this.camera.position);

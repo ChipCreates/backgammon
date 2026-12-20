@@ -162,14 +162,17 @@ export function About({ activeProfileName }: AboutProps) {
               <ul className="about-list">
                 <li>
                   <strong>Graphics:</strong> hardware detection uses a local WebGL2 probe and always requests a
-                  high-performance WebGL context. With a real GPU the scene uses full quality; on software WebGL (for example
-                  headless SwiftShader or a machine without GPU acceleration) it falls back to reduced effects
-                  (lower pixel ratio, smaller shadows, static highlights, no orbit inertia). See Settings → Graphics
-                  &amp; lighting for what was detected on this device.
+                  high-performance WebGL context. With a real GPU the scene starts in full quality; if animation frame
+                  pacing stays slow (measured from real frame intervals and, where available, GPU timer queries) it
+                  automatically reduces render scale, shadow detail, highlight motion and orbit inertia. On software WebGL
+                  (for example headless SwiftShader or a machine without GPU acceleration) it uses the reduced-effects
+                  fallback from the start. See Settings → Graphics &amp; lighting for what was detected and the adaptive
+                  state on this device.
                 </li>
                 <li>
                   <strong>Real-GPU performance is unverified</strong> in the build environment this release was prepared
-                  in; the software-WebGL2 path and the classifier are what were exercised here.
+                  in; the software-WebGL2 path, the classifier and the adaptive-quality decision logic were what were
+                  exercised here. The adaptive path itself runs only on a hardware-classified WebGL context.
                 </li>
                 <li>
                   <strong>Computer opponent:</strong> a casual local heuristic using the engine’s legal plays with a

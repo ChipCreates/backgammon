@@ -16,6 +16,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { TableScene } from './TableScene';
 import { detectHardware, hardwareQuality, type HardwareProfile } from '../platform/hardware';
+import type { AdaptiveQualityState } from '../platform/adaptiveQuality';
 import type { BoardSceneProps, BoardSceneState } from './types';
 
 const SCENE_CSS = `
@@ -147,10 +148,12 @@ export function BoardScene(props: BoardSceneProps): React.JSX.Element {
     onSelect: props.onSelect,
     onMove: props.onMove,
     onHardware: props.onHardware,
+    onAdaptiveQuality: props.onAdaptiveQuality,
   });
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [errorMessage, setErrorMessage] = useState('');
   const [hardware, setHardware] = useState<HardwareProfile | null>(null);
+  const [adaptiveQuality, setAdaptiveQuality] = useState<AdaptiveQualityState | null>(null);
   // onReady fires once per BoardScene instance (even under StrictMode's
   // double-mount in dev); a real unmount/remount gets a fresh ref.
   const readyNotifiedRef = useRef(false);
@@ -163,6 +166,7 @@ export function BoardScene(props: BoardSceneProps): React.JSX.Element {
       onSelect: props.onSelect,
       onMove: props.onMove,
       onHardware: props.onHardware,
+      onAdaptiveQuality: props.onAdaptiveQuality,
     };
   });
 
@@ -202,6 +206,10 @@ export function BoardScene(props: BoardSceneProps): React.JSX.Element {
           onHardware: (profile) => {
             setHardware(profile);
             callbacksRef.current.onHardware?.(profile);
+          },
+          onAdaptiveQuality: (quality) => {
+            setAdaptiveQuality(quality);
+            callbacksRef.current.onAdaptiveQuality?.(quality);
           },
         },
       });
@@ -283,6 +291,7 @@ export function BoardScene(props: BoardSceneProps): React.JSX.Element {
       data-gpu-tier={hardware?.tier}
       data-gpu-renderer={hardware?.renderer}
       data-gpu-quality={hardware !== null ? hardwareQuality(hardware) : undefined}
+      data-adaptive-quality={adaptiveQuality?.mode}
       aria-busy={status === 'loading'}
     >
       <style>{SCENE_CSS}</style>

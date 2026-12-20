@@ -17,6 +17,7 @@ import { HistoryList } from './table/HistoryList';
 import { MovesPanel } from './table/MovesPanel';
 import { PlayerCard } from './table/PlayerCard';
 import { offMovesFor, primaryActionFor, statusTextFor } from './table/tableUi';
+import type { AdaptiveQualityState } from '../platform/adaptiveQuality';
 
 const CAMERA_ORDER: CameraPreset[] = ['iso', 'top', 'low'];
 
@@ -30,6 +31,7 @@ interface TableProps {
   settings: SettingsState;
   onSettingsChange: (patch: Partial<SettingsState>) => void;
   onNavigate: (route: Route) => void;
+  onAdaptiveQuality?: (state: AdaptiveQualityState) => void;
 }
 
 interface TopbarProps {
@@ -97,7 +99,7 @@ function Topbar({ variant, camera, sound, mode, target, gameNumber, fixtureLabel
  * computer. Three layout variants: desktop (side inspector), tablet
  * (scoreboard + dock), phone (stacked strips).
  */
-export function Table({ controller, view, settings, onSettingsChange, onNavigate }: TableProps) {
+export function Table({ controller, view, settings, onSettingsChange, onNavigate, onAdaptiveQuality }: TableProps) {
   const breakpoint = useBreakpoint();
   const mode = view.mode;
   const sound = settings.sound;
@@ -479,6 +481,7 @@ export function Table({ controller, view, settings, onSettingsChange, onNavigate
         highlights={settings.highlights}
         onReady={handleReady}
         onError={handleSceneError}
+        onAdaptiveQuality={onAdaptiveQuality}
       />
       {!boardReady && boardError === null && (
         <div className="stage-loading" aria-hidden="true">

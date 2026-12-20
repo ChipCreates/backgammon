@@ -8,6 +8,7 @@
  */
 
 import type { HardwareProfile } from '../platform/hardware';
+import type { AdaptiveQualityState } from '../platform/adaptiveQuality';
 
 export type Player = 'white' | 'black';
 
@@ -72,6 +73,8 @@ export interface BoardSceneProps {
   onHardware?: (profile: HardwareProfile) => void;
   /** Called only for fatal failures (WebGL unavailable / scene could not build). */
   onError?: (message: string) => void;
+  /** Initial adaptive-quality state and any reduction after sustained slow frames. */
+  onAdaptiveQuality?: (state: AdaptiveQualityState) => void;
   className?: string;
 }
 

@@ -25,6 +25,7 @@ import {
 import type { Route, StartMatchArgs } from './game/types';
 import { STORAGE_ERROR_EVENT, type PlatformBridge } from './platform/bridge';
 import { detectHardware } from './platform/hardware';
+import type { AdaptiveQualityState } from './platform/adaptiveQuality';
 import { About } from './ui/About';
 import { useControllerView, useHashRoute } from './ui/hooks';
 import { Icon } from './ui/Icon';
@@ -125,6 +126,7 @@ export default function App({ bridge }: { bridge: PlatformBridge }) {
   const [settings, setSettings] = useState<SettingsState>(() => loadSettings(bridge.storage));
   // One shared probe per page load; the scene uses the same cached profile.
   const [hardware] = useState(() => detectHardware());
+  const [adaptiveQuality, setAdaptiveQuality] = useState<AdaptiveQualityState | null>(null);
   const [profiles, setProfiles] = useState<ProfilesStore>(() => loadProfiles(bridge.storage).store);
   const profilesRef = useRef(profiles);
   const [tables, setTables] = useState<TablesStore>(() => loadTables(bridge.storage).store);
@@ -695,6 +697,7 @@ export default function App({ bridge }: { bridge: PlatformBridge }) {
         heroImage={HERO_IMAGE}
         activeProfileName={activeProfileName}
         hardware={hardware}
+        adaptiveQuality={adaptiveQuality}
         profiles={profiles}
         tables={tables}
         results={results}
@@ -726,6 +729,7 @@ export default function App({ bridge }: { bridge: PlatformBridge }) {
         settings={settings}
         onSettingsChange={updateSettings}
         onNavigate={navigate}
+        onAdaptiveQuality={setAdaptiveQuality}
       />
     );
   } else if (bootError !== null) {

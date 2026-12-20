@@ -6,6 +6,7 @@ import type { TablesStore } from '../game/tables';
 import type { CameraPreset } from '../game/types';
 import type { StorageAdapter } from '../platform/bridge';
 import type { HardwareProfile } from '../platform/hardware';
+import type { AdaptiveQualityState } from '../platform/adaptiveQuality';
 import { BoardArt } from './BoardArt';
 import { DataCard } from './DataCard';
 import { hardwareCopy } from './hardwareUi';
@@ -23,6 +24,8 @@ interface SettingsProps {
   activeProfileName: string;
   /** Shared hardware probe result (same profile the 3D scene uses). */
   hardware: HardwareProfile;
+  /** Last adaptive-quality state reported by the table scene, if it has run. */
+  adaptiveQuality: AdaptiveQualityState | null;
   /** Current local stores for the "Your data" card (counts, export, import, clear). */
   profiles: ProfilesStore;
   tables: TablesStore;
@@ -57,6 +60,7 @@ export function Settings({
   heroImage,
   activeProfileName,
   hardware,
+  adaptiveQuality,
   profiles,
   tables,
   results,
@@ -66,6 +70,15 @@ export function Settings({
   const [heroFailed, setHeroFailed] = useState(false);
   const showHeroImage = heroImage !== null && !heroFailed;
   const hw = hardwareCopy(hardware);
+  const adaptiveMode = adaptiveQuality?.mode ?? 'unmeasured';
+  const adaptiveLabel =
+    hw.quality === 'software'
+      ? 'Not applied — software WebGL already runs the reduced-effects path.'
+      : adaptiveQuality === null
+        ? 'Not measured yet — open a table to monitor animation frame pacing.'
+        : adaptiveQuality.mode === 'reduced'
+          ? `Reduced — ${adaptiveQuality.reason}. Render scale, shadow detail, highlight motion and orbit inertia were lowered.`
+          : 'Full — no sustained slow animation frames detected.';
   return (
     <div className="screen settings-screen" data-testid="settings-screen">
       <div className="screen-inner">
@@ -181,6 +194,12 @@ export function Settings({
                         <dd>{hw.vendor}</dd>
                       </div>
                     )}
+                    <div className="hardware-fact">
+                      <dt>Adaptive quality</dt>
+                      <dd data-testid="adaptive-quality" data-adaptive-quality={adaptiveMode}>
+                        {adaptiveLabel}
+                      </dd>
+                    </div>
                   </dl>
                   <p className="hardware-explanation">{hw.explanation}</p>
                   <p className="hardware-disclaimer">
