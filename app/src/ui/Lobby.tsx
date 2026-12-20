@@ -26,6 +26,7 @@ import { hardwareCopy } from './hardwareUi';
 import { Icon } from './Icon';
 import { SiteFooter } from './SiteFooter';
 import { SiteHeader } from './SiteHeader';
+import { Toggle } from './Toggle';
 import { scheduleBoardScenePrefetch } from './table/sceneLoader';
 
 interface LobbyProps {
@@ -62,7 +63,7 @@ const FEATURES: { icon: 'dice' | 'bearOff' | 'trophy'; title: string; body: stri
   {
     icon: 'trophy',
     title: 'Matches & the cube',
-    body: 'Play to 3, 5, 7 or 11 points. Offer and answer doubles up to 64; gammons and backgammons count. The Crawford rule is not part of this table.',
+    body: 'Play to 3, 5, 7 or 11 points. Offer and answer doubles up to 64; gammons and backgammons count. Crawford is on by default; the optional Jacoby rule counts gammons single until the cube is turned.',
   },
 ];
 
@@ -88,6 +89,8 @@ export function Lobby({
 }: LobbyProps) {
   const [target, setTarget] = useState<number>(() => targetFromQuery(query));
   const [mode, setMode] = useState<GameMode>(() => modeFromQuery(query));
+  const [crawford, setCrawford] = useState(true);
+  const [jacoby, setJacoby] = useState(false);
   const [player2Id, setPlayer2Id] = useState<string>(() => {
     const first = player2Options(profiles)[0];
     return first !== undefined ? first.id : 'guest';
@@ -138,6 +141,8 @@ export function Lobby({
     onStart({
       target,
       mode,
+      crawford,
+      jacoby,
       whiteName,
       blackName,
       whiteProfileId: whiteProfile.id,
@@ -287,6 +292,36 @@ export function Lobby({
                           {n}
                         </button>
                       ))}
+                    </div>
+                  </div>
+
+                  <div className="field field--rules">
+                    <span className="field-label">Match rules</span>
+                    <div className="match-rules">
+                      <div className="match-rule-row">
+                        <div className="match-rule-copy">
+                          <strong>Crawford rule</strong>
+                          <span>The game after a player reaches one point from the match target is played without the cube.</span>
+                        </div>
+                        <Toggle
+                          label="Crawford rule"
+                          checked={crawford}
+                          onChange={setCrawford}
+                          testId="option-crawford"
+                        />
+                      </div>
+                      <div className="match-rule-row">
+                        <div className="match-rule-copy">
+                          <strong>Jacoby rule</strong>
+                          <span>While the cube is still at 1, gammons and backgammons count as a single game.</span>
+                        </div>
+                        <Toggle
+                          label="Jacoby rule"
+                          checked={jacoby}
+                          onChange={setJacoby}
+                          testId="option-jacoby"
+                        />
+                      </div>
                     </div>
                   </div>
                 </div>

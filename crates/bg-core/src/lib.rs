@@ -31,11 +31,12 @@ pub mod score;
 pub use dice::{is_double, roll_die, roll_pair};
 
 pub use game::{
-    double_allowed, resolve_opening, Game, GameResult, Match, MatchOutcome, OpeningRoll, Phase,
+    double_allowed, resolve_opening, Game, GameOptions, GameResult, Match, MatchOptions,
+    MatchOutcome, OpeningRoll, Phase,
 };
 
 pub use generate::{apply_move, apply_play, legal_next_moves, legal_plays, DiceRemaining, Play};
 pub use moves::{legal_moves, Location, Move};
 pub use player::Player;
 pub use position::{Cube, Position, PositionError};
-pub use score::{finished_winner, game_points, multiplier};
+pub use score::{finished_winner, game_points, game_points_with_jacoby, multiplier};

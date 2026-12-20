@@ -11,9 +11,9 @@
 import init, {
   Game,
   Match,
-  create_game,
-  create_game_from_position,
-  create_match,
+  create_game_with_options,
+  create_game_from_position_with_options,
+  create_match_with_options,
   restore_game,
   restore_match,
 } from '../../../crates/bg-wasm/pkg/bg_wasm.js';
@@ -37,22 +37,38 @@ export function initGameWasm(): Promise<void> {
   return initPromise;
 }
 
+export interface GameRuleOptions {
+  /** Per-game Crawford flag: no doubling. */
+  crawford: boolean;
+  /** Jacoby scoring for this match. */
+  jacoby: boolean;
+}
+
 /** New game from the initial position, starting at the opening roll. */
-export function newGame(seed: string): WasmGame {
-  return create_game(seed);
+export function newGame(seed: string, options: Partial<GameRuleOptions> = {}): WasmGame {
+  return create_game_with_options(seed, options.crawford ?? false, options.jacoby ?? false);
 }
 
 /**
  * Game from an arbitrary (engine-validated) position; starts in PreRoll.
  * Used only by the documented `?fixture=` QA seam.
  */
-export function gameFromPosition(positionJson: string, seed: string): WasmGame {
-  return create_game_from_position(positionJson, seed);
+export function gameFromPosition(
+  positionJson: string,
+  seed: string,
+  options: Partial<GameRuleOptions> = {},
+): WasmGame {
+  return create_game_from_position_with_options(
+    positionJson,
+    seed,
+    options.crawford ?? false,
+    options.jacoby ?? false,
+  );
 }
 
-/** New match: first to `target` points. */
-export function newMatch(target: number): WasmMatch {
-  return create_match(target);
+/** New match: first to `target` points. Crawford is standard (on by default). */
+export function newMatch(target: number, options: Partial<GameRuleOptions> = {}): WasmMatch {
+  return create_match_with_options(target, options.crawford ?? true, options.jacoby ?? false);
 }
 
 /** Rebuild a game from its `snapshot()` JSON (replays + verifies the op log). */

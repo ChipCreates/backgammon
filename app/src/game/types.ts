@@ -61,6 +61,14 @@ export interface OpeningRoll {
 export interface MatchScore {
   score: [number, number];
   target: number;
+  /** Whether the Crawford rule is enabled for this match. */
+  crawford_enabled?: boolean;
+  /** Whether the optional Jacoby rule is enabled for this match. */
+  jacoby?: boolean;
+  /** True while the current/next game is the Crawford game. */
+  crawford_game?: boolean;
+  /** True once the single Crawford game has been played. */
+  crawford_played?: boolean;
 }
 
 export interface MatchOutcome {
@@ -102,6 +110,9 @@ export interface TableIdentity {
 export interface StartMatchArgs extends TableIdentity {
   target: number;
   mode: GameMode;
+  /** Match rules (Crawford defaults on, Jacoby defaults off). */
+  crawford?: boolean;
+  jacoby?: boolean;
   /** Captured names: active local profile on ivory, chosen second player / opponent on ebony. */
   whiteName: string;
   blackName: string;

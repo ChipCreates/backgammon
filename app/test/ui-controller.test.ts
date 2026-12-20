@@ -370,7 +370,14 @@ describe('game end, match scoring and new matches', () => {
     c.nextGame();
     const fresh = c.getView();
     expect(fresh.phase.kind).toBe('openingroll');
-    expect(fresh.match).toEqual({ score: [0, 0], target: 3 });
+    expect(fresh.match).toEqual({
+      score: [0, 0],
+      target: 3,
+      crawford_enabled: true,
+      jacoby: false,
+      crawford_game: false,
+      crawford_played: false,
+    });
     expect(fresh.matchOver).toBe(false);
     expect(fresh.matchWinner).toBeNull();
     expect(fresh.gameNumber).toBe(1);
@@ -549,11 +556,88 @@ describe('QA fixtures (?fixture= seam) with the real engine', () => {
     c.nextGame();
     const fresh = c.getView();
     expect(fresh.matchOver).toBe(false);
-    expect(fresh.match).toEqual({ score: [0, 0], target: 3 });
+    expect(fresh.match).toEqual({
+      score: [0, 0],
+      target: 3,
+      crawford_enabled: true,
+      jacoby: false,
+      crawford_game: false,
+      crawford_played: false,
+    });
     expect(fresh.phase.kind).toBe('preroll');
     expect(fresh.fixture).toBe('endgame-backgammon');
     expect(fresh.gameNumber).toBe(1);
     c.dispose();
+  });
+
+  it('Jacoby counts a cube-at-1 backgammon as a single game', () => {
+    const c = TableController.create({
+      mode: 'hotseat',
+      target: 3,
+      seed: SEED,
+      fixture: 'endgame-backgammon',
+      jacoby: true,
+    });
+    c.roll();
+    const offMoves = c.getView().legalMoves.filter((m) => m.to.kind === 'off');
+    expect(c.move(offMoves[0] as Move)).toBe(true);
+    const over = c.getView();
+    expect(over.result).toEqual({ winner: 'white', points: 1 });
+    expect(over.resultKind).toBe('Single game');
+    expect(over.match.score).toEqual([1, 0]);
+    expect(over.matchOver).toBe(false);
+    expect(over.match.jacoby).toBe(true);
+    c.dispose();
+  });
+
+  it('plays the Crawford game after reaching one point from the target, then restores the cube', () => {
+    const c = TableController.create({
+      mode: 'hotseat',
+      target: 2,
+      seed: SEED,
+      fixture: 'endgame-single',
+      crawford: true,
+      jacoby: true,
+    });
+    c.roll();
+    const offMove = c.getView().legalMoves.find((m) => m.to.kind === 'off') as Move;
+    expect(c.move(offMove)).toBe(true);
+    const firstOver = c.getView();
+    expect(firstOver.match.score).toEqual([1, 0]);
+    expect(firstOver.match.crawford_game).toBe(true);
+    expect(firstOver.crawfordGame).toBe(false);
+
+    c.nextGame();
+    const crawfordGame = c.getView();
+    expect(crawfordGame.crawfordGame).toBe(true);
+    expect(crawfordGame.canOfferDouble).toBe(false);
+    expect(crawfordGame.phase.kind).toBe('preroll');
+    expect(crawfordGame.match.crawford_enabled).toBe(true);
+    expect(crawfordGame.match.jacoby).toBe(true);
+
+    const save = sanitizeSave(c.toSave(DEFAULT_SETTINGS));
+    expect(save).not.toBeNull();
+    const restored = TableController.restore(save as NonNullable<typeof save>);
+    expect(restored.getView().crawfordGame).toBe(true);
+    expect(restored.getView().match.crawford_enabled).toBe(true);
+    expect(restored.getView().match.jacoby).toBe(true);
+
+    restored.roll();
+    const offCrawford = restored.getView().legalMoves.find((m) => m.to.kind === 'off') as Move;
+    expect(restored.move(offCrawford)).toBe(true);
+    const secondOver = restored.getView();
+    expect(secondOver.match.score).toEqual([2, 0]);
+    expect(secondOver.matchOver).toBe(true);
+
+    restored.nextGame();
+    const fresh = restored.getView();
+    expect(fresh.matchOver).toBe(false);
+    expect(fresh.crawfordGame).toBe(false);
+    expect(fresh.match.crawford_enabled).toBe(true);
+    expect(fresh.match.jacoby).toBe(true);
+    expect(fresh.match.crawford_game).toBe(false);
+    c.dispose();
+    restored.dispose();
   });
 
   it('bar-entry: the only legal moves before entering are bar entries', () => {

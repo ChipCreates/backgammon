@@ -256,6 +256,14 @@ pub struct MatchDto {
     pub score: [u16; 2],
     /// Play to N.
     pub target: u16,
+    /// Whether the Crawford rule is enabled for this match.
+    pub crawford_enabled: bool,
+    /// Whether the optional Jacoby scoring rule is enabled.
+    pub jacoby: bool,
+    /// True while the current/next game is the Crawford game.
+    pub crawford_game: bool,
+    /// True once the single Crawford game has been played.
+    pub crawford_played: bool,
 }
 
 impl MatchDto {
@@ -264,6 +272,10 @@ impl MatchDto {
         MatchDto {
             score: m.score,
             target: m.target,
+            crawford_enabled: m.options.crawford,
+            jacoby: m.options.jacoby,
+            crawford_game: m.crawford,
+            crawford_played: m.crawford_played,
         }
     }
 }

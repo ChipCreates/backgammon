@@ -517,6 +517,16 @@ describe('table UI logic', () => {
       cubeOfferState(baseView({ phase: { kind: 'preroll', dice_remaining: null }, canOfferDouble: false, position: { ...initialPosition(), cube: { value: 64, owner: 'white' } } }), HOTSEAT).reason,
     ).toBe('Cube at 64 — no redouble');
     expect(cubeOfferState(baseView({ botTurn: true, mode: 'computer' }), 'computer').enabled).toBe(false);
+    expect(
+      cubeOfferState(
+        baseView({
+          phase: { kind: 'preroll', dice_remaining: null },
+          canOfferDouble: false,
+          crawfordGame: true,
+        }),
+        HOTSEAT,
+      ).reason,
+    ).toBe('Crawford game — cube out of play');
   });
 
   it('lists bear-off moves for the selected source only', () => {

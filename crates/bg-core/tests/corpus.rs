@@ -26,9 +26,9 @@ use std::fs;
 use std::path::PathBuf;
 
 use bg_core::{
-    apply_play, double_allowed, finished_winner, game_points, legal_moves, legal_next_moves,
-    legal_plays, multiplier, resolve_opening, Cube, DiceRemaining, Game, GameResult, Location,
-    Move, OpeningRoll, Phase, Play, Player, Position,
+    apply_play, double_allowed, finished_winner, game_points, game_points_with_jacoby, legal_moves,
+    legal_next_moves, legal_plays, multiplier, resolve_opening, Cube, DiceRemaining, Game,
+    GameOptions, GameResult, Location, Move, OpeningRoll, Phase, Play, Player, Position,
 };
 
 /// Loader-local mirror of a corpus `position` block. Deliberately NOT a
@@ -99,6 +99,8 @@ enum RawSpecial {
         winner: String,
         multiplier: i64,
         cube: i64,
+        /// Optional effective points (Jacoby cases override cube x multiplier).
+        points: Option<i64>,
     },
     Opening {
         first: String,
@@ -116,6 +118,8 @@ struct RawCase {
     /// The rolled dice. Present for assertion / no_moves / cube-after-roll /
     /// opening cases; absent for cube and score cases.
     dice: Option<[u8; 2]>,
+    /// Optional per-game rule toggles (Crawford / Jacoby); default false.
+    game_options: GameOptions,
     expect: RawExpect,
 }
 
@@ -368,6 +372,7 @@ fn parse_expect(v: &serde_json::Value) -> Result<RawExpect, String> {
                 winner: as_str(expect, "winner")?,
                 multiplier: as_i64(expect, "multiplier")?,
                 cube: as_i64(expect, "cube")?,
+                points: expect.get("points").and_then(|x| x.as_i64()),
             }),
         }),
         "opening" => {
@@ -429,11 +434,25 @@ fn parse_case(v: &serde_json::Value) -> Result<RawCase, String> {
         }
     };
     let expect = parse_expect(v)?;
+    let game_options = match v.get("game_options") {
+        None | Some(serde_json::Value::Null) => GameOptions::default(),
+        Some(o) => GameOptions {
+            crawford: o
+                .get("crawford")
+                .and_then(|x| x.as_bool())
+                .ok_or_else(|| "game_options.crawford missing/not bool".to_string())?,
+            jacoby: o
+                .get("jacoby")
+                .and_then(|x| x.as_bool())
+                .ok_or_else(|| "game_options.jacoby missing/not bool".to_string())?,
+        },
+    };
     Ok(RawCase {
         id: as_str(v, "id")?,
         rule: as_str(v, "rule")?,
         position: parse_position(position)?,
         dice,
+        game_options,
         expect,
     })
 }
@@ -850,7 +869,7 @@ fn cube_score_opening_cases_match_engine() {
                 ..
             } => {
                 counts[0] += 1;
-                let mut game = Game::with_position(pos, 0);
+                let mut game = Game::with_position_with_options(pos, 0, case.game_options);
                 if after_roll {
                     // Timing is structural: before the roll the owner may
                     // offer; once the dice are rolled the phase is Moving and
@@ -867,11 +886,13 @@ fn cube_score_opening_cases_match_engine() {
                         case.id
                     );
                 } else {
-                    // Ownership + cap, independent of timing.
+                    // Ownership + cap, independent of timing; Crawford is a
+                    // game-level toggle that can suppress an otherwise legal
+                    // offer.
                     assert_eq!(
-                        double_allowed(&pos),
+                        double_allowed(&pos) && !case.game_options.crawford,
                         allowed,
-                        "{}: double_allowed (ownership/cap)",
+                        "{}: double_allowed (ownership/cap/crawford)",
                         case.id
                     );
                     // Fresh game in PreRoll: the cube window is open, so the
@@ -919,6 +940,7 @@ fn cube_score_opening_cases_match_engine() {
                 winner,
                 multiplier: mult,
                 cube,
+                points,
             } => {
                 counts[2] += 1;
                 let winner = parse_player(&winner).unwrap_or_else(|e| panic!("{}: {e}", case.id));
@@ -940,6 +962,12 @@ fn cube_score_opening_cases_match_engine() {
                     "{}: game points = cube x multiplier",
                     case.id
                 );
+                assert_eq!(
+                    game_points_with_jacoby(&pos, winner, case.game_options.jacoby) as i64,
+                    points.unwrap_or(mult * cube),
+                    "{}: effective game points (Jacoby-aware)",
+                    case.id
+                );
             }
             RawSpecial::Opening { first, dice } => {
                 counts[3] += 1;
@@ -956,10 +984,10 @@ fn cube_score_opening_cases_match_engine() {
         }
     }
     // Counts pinned so silent corpus drift is caught; review, do not just
-    // update the numbers: 4 cube + 1 cube_decline + 6 score + 1 opening.
+    // update the numbers: 5 cube + 1 cube_decline + 8 score + 1 opening.
     assert_eq!(
         counts,
-        [4, 1, 6, 1],
+        [5, 1, 8, 1],
         "cube/cube_decline/score/opening counts"
     );
     println!(

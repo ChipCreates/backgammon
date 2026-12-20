@@ -14,11 +14,17 @@ export function CubeCard({ view, mode, onOffer }: CubeCardProps) {
   const state = cubeOfferState(view, mode);
   const value = view.position.cube.value;
   const offered = view.phase.kind === 'cubeoffered';
+  const jacobyNote =
+    view.match.jacoby === true
+      ? value === 1
+        ? ' · Jacoby: gammons count single until the cube turns'
+        : ' · Jacoby: cube turned, normal gammons'
+      : '';
   const subtitle = offered
     ? `Offered to ${value * 2} · awaiting reply`
     : value === 1
-      ? 'Stakes: 1 point · centred, face 64'
-      : `Stakes: ${value} points · ${cubeOwnerLabel(view, mode).toLowerCase()}`;
+      ? `Stakes: 1 point · centred, face 64${jacobyNote}`
+      : `Stakes: ${value} points · ${cubeOwnerLabel(view, mode).toLowerCase()}${jacobyNote}`;
 
   return (
     <article className="card cube-card" aria-label="Doubling cube">

@@ -274,8 +274,14 @@ export function Rules({ activeProfileName }: RulesProps) {
                   points are added to the winner’s match total.
                 </li>
                 <li>
-                  <strong>No Crawford rule.</strong> The Crawford rule is deliberately excluded from this table; the
-                  cube is always available when a side owns it (or while it is centred).
+                  <strong>Crawford rule (on by default).</strong> After a player first reaches one point short of the
+                  match target, the following game is the Crawford game: neither side may use the doubling cube. The
+                  cube returns for later games. It can be turned off per table in the Lobby.
+                </li>
+                <li>
+                  <strong>Jacoby rule (optional, off by default).</strong> While the cube is still at 1, gammons and
+                  backgammons count as a single game; once a double is accepted and the cube turns, normal gammon and
+                  backgammon scoring applies. It can be turned on per table in the Lobby.
                 </li>
               </ul>
             </section>
@@ -291,8 +297,8 @@ export function Rules({ activeProfileName }: RulesProps) {
                   before the dice are rolled — never after seeing a roll.
                 </li>
                 <li>
-                  <strong>Cube cap 64</strong> (house variant, not a standard rule) and <strong>no Crawford rule</strong>
-                  (deliberately excluded).
+                  <strong>Cube cap 64</strong> (house variant, not a standard rule). Crawford and Jacoby are match
+                  options; the defaults are Crawford on and Jacoby off.
                 </li>
                 <li>
                   <strong>Local play only.</strong> No online play, accounts, rankings or ELO, and no money play.

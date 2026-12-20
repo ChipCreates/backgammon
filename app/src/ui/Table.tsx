@@ -42,11 +42,13 @@ interface TopbarProps {
   target: number;
   gameNumber: number;
   fixtureLabel: string | null;
+  crawfordGame: boolean;
+  jacoby: boolean;
   onCamera: () => void;
   onSound: () => void;
 }
 
-function Topbar({ variant, camera, sound, mode, target, gameNumber, fixtureLabel, onCamera, onSound }: TopbarProps) {
+function Topbar({ variant, camera, sound, mode, target, gameNumber, fixtureLabel, crawfordGame, jacoby, onCamera, onSound }: TopbarProps) {
   const modeLabel = mode === 'computer' ? 'Casual computer' : 'Two players';
   return (
     <header className={`table-topbar table-topbar--${variant}`}>
@@ -59,6 +61,8 @@ function Topbar({ variant, camera, sound, mode, target, gameNumber, fixtureLabel
           <p className="table-sub" title={fixtureLabel !== null ? `Test fixture: ${fixtureLabel}` : undefined}>
             {fixtureLabel !== null ? `Test fixture: ${fixtureLabel} · ` : ''}
             {modeLabel} · Match to {target} · Game {gameNumber}
+            {crawfordGame ? ' · Crawford game' : ''}
+            {jacoby ? ' · Jacoby' : ''}
           </p>
         </div>
       </div>
@@ -559,6 +563,8 @@ export function Table({ controller, view, settings, onSettingsChange, onNavigate
             target={view.target}
             gameNumber={view.gameNumber}
             fixtureLabel={fixtureLabel}
+            crawfordGame={view.crawfordGame === true}
+            jacoby={view.match.jacoby === true}
             onCamera={handleCamera}
             onSound={handleToggleSound}
           />
@@ -634,6 +640,8 @@ export function Table({ controller, view, settings, onSettingsChange, onNavigate
           target={view.target}
           gameNumber={view.gameNumber}
           fixtureLabel={fixtureLabel}
+          crawfordGame={view.crawfordGame === true}
+          jacoby={view.match.jacoby === true}
           onCamera={handleCamera}
           onSound={handleToggleSound}
         />
@@ -683,6 +691,8 @@ export function Table({ controller, view, settings, onSettingsChange, onNavigate
           target={view.target}
           gameNumber={view.gameNumber}
           fixtureLabel={fixtureLabel}
+          crawfordGame={view.crawfordGame === true}
+          jacoby={view.match.jacoby === true}
           onCamera={handleCamera}
           onSound={handleToggleSound}
         />

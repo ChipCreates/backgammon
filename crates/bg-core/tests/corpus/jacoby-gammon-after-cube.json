@@ -1,0 +1,52 @@
+{
+  "id": "jacoby-gammon-after-cube",
+  "rule": "10",
+  "description": "Jacoby on, cube turned (2): gammon scoring applies normally (2 x 2 = 4 points).",
+  "position": {
+    "points": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      -15,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "bar_white": 0,
+    "bar_black": 0,
+    "off_white": 15,
+    "off_black": 0,
+    "cube": 2,
+    "cube_owner": "white",
+    "to_move": "white"
+  },
+  "dice": null,
+  "expect": {
+    "kind": "score",
+    "winner": "white",
+    "multiplier": 2,
+    "cube": 2,
+    "points": 4
+  },
+  "game_options": {
+    "crawford": false,
+    "jacoby": true
+  }
+}

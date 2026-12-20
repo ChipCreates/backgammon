@@ -73,6 +73,11 @@ export interface GameResultRecord {
   scoreAfter: [number, number];
   matchOver: boolean;
   matchWinner: Player | null;
+  /** Match rule options in force (legacy records omit => false). */
+  crawford_enabled?: boolean;
+  jacoby?: boolean;
+  /** True when this game was played as the Crawford game. */
+  crawford_game?: boolean;
 }
 
 export interface ResultsStore {
@@ -120,6 +125,9 @@ export interface MakeResultInput {
   scoreAfter: [number, number];
   matchOver: boolean;
   matchWinner: Player | null;
+  crawford_enabled?: boolean;
+  jacoby?: boolean;
+  crawford_game?: boolean;
 }
 
 export function emptyResultsStore(): ResultsStore {
@@ -245,6 +253,9 @@ export function sanitizeGameResultRecord(raw: unknown): GameResultRecord | null 
     scoreAfter: normalizeScore(raw.scoreAfter),
     matchOver,
     matchWinner,
+    crawford_enabled: raw.crawford_enabled === true,
+    jacoby: raw.jacoby === true,
+    crawford_game: raw.crawford_game === true,
   };
 }
 
@@ -279,6 +290,9 @@ export function makeResultRecord(input: MakeResultInput): GameResultRecord {
     scoreAfter: [Math.max(0, finiteInt(input.scoreAfter[0], 0)), Math.max(0, finiteInt(input.scoreAfter[1], 0))],
     matchOver: input.matchOver === true,
     matchWinner: input.matchOver === true ? normalizePlayer(input.matchWinner) : null,
+    crawford_enabled: input.crawford_enabled === true,
+    jacoby: input.jacoby === true,
+    crawford_game: input.crawford_game === true,
   };
   if (record.tableId.length === 0 || record.gameKey.length === 0) {
     throw new Error('makeResultRecord: tableId and gameKey are required');

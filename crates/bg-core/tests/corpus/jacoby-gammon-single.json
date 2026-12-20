@@ -1,0 +1,52 @@
+{
+  "id": "jacoby-gammon-single",
+  "rule": "10",
+  "description": "Jacoby on, cube unturned (1): a gammon counts as a single game (1 point).",
+  "position": {
+    "points": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      -15,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "bar_white": 0,
+    "bar_black": 0,
+    "off_white": 15,
+    "off_black": 0,
+    "cube": 1,
+    "cube_owner": null,
+    "to_move": "white"
+  },
+  "dice": null,
+  "expect": {
+    "kind": "score",
+    "winner": "white",
+    "multiplier": 2,
+    "cube": 1,
+    "points": 1
+  },
+  "game_options": {
+    "crawford": false,
+    "jacoby": true
+  }
+}

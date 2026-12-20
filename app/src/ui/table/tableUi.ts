@@ -234,6 +234,9 @@ export function cubeOfferState(view: TableView, mode: GameMode): CubeOfferState 
   if (view.phase.kind !== 'preroll') {
     return deny('Offer before rolling');
   }
+  if (view.crawfordGame === true) {
+    return deny('Crawford game — cube out of play');
+  }
   if (value >= 64) {
     return deny('Cube at 64 — no redouble');
   }

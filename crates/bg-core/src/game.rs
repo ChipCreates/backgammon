@@ -30,7 +30,7 @@ use crate::moves::Move;
 use crate::player::Player;
 use crate::position::Position;
 use crate::rng::Xoshiro256ss;
-use crate::score::{finished_winner, game_points};
+use crate::score::{finished_winner, game_points_with_jacoby};
 
 /// Phase of a game (engine-architecture §6).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -55,6 +55,38 @@ pub enum Phase {
 pub struct GameResult {
     pub winner: Player,
     pub points: u16,
+}
+
+/// Per-game rule options. Defaults preserve the classic engine behaviour
+/// (doubling allowed, gammons scored normally); the app opts into match rules
+/// explicitly per table.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct GameOptions {
+    /// Crawford game: doubling is disabled for this game.
+    pub crawford: bool,
+    /// Jacoby: gammons/backgammons count as a single game until the cube has
+    /// been turned (accepted). The cube remains available.
+    pub jacoby: bool,
+}
+
+/// Per-match rule options.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct MatchOptions {
+    /// Play the Crawford game after a player first reaches one point short of
+    /// the target (standard match play).
+    pub crawford: bool,
+    /// Jacoby scoring option for games in this match.
+    pub jacoby: bool,
+}
+
+impl Default for MatchOptions {
+    /// Standard match play: Crawford on, Jacoby off.
+    fn default() -> Self {
+        Self {
+            crawford: true,
+            jacoby: false,
+        }
+    }
 }
 
 /// Opening-roll outcome (§9): the higher roller goes first and plays BOTH
@@ -121,6 +153,7 @@ pub struct Game {
     /// §7: a double may be offered at most once per turn. Reset at every
     /// turn boundary (see `end_turn`).
     double_offered_this_turn: bool,
+    options: GameOptions,
     result: Option<GameResult>,
 }
 
@@ -129,12 +162,19 @@ impl Game {
     /// roll (§9).
     #[must_use]
     pub fn new(seed: u64) -> Self {
+        Self::new_with_options(seed, GameOptions::default())
+    }
+
+    /// A new game from the initial position with explicit rule options.
+    #[must_use]
+    pub fn new_with_options(seed: u64, options: GameOptions) -> Self {
         Self {
             pos: Position::initial(),
             rng: Xoshiro256ss::new(seed),
             seed,
             phase: Phase::OpeningRoll,
             double_offered_this_turn: false,
+            options,
             result: None,
         }
     }
@@ -144,6 +184,12 @@ impl Game {
     /// Panics if the position is invalid.
     #[must_use]
     pub fn with_position(pos: Position, seed: u64) -> Self {
+        Self::with_position_with_options(pos, seed, GameOptions::default())
+    }
+
+    /// Resume a game with explicit rule options (Crawford/Jacoby).
+    #[must_use]
+    pub fn with_position_with_options(pos: Position, seed: u64, options: GameOptions) -> Self {
         let validation = pos.validate();
         assert!(
             validation.is_ok(),
@@ -155,8 +201,15 @@ impl Game {
             seed,
             phase: Phase::PreRoll,
             double_offered_this_turn: false,
+            options,
             result: None,
         }
+    }
+
+    /// The rule options that govern this game.
+    #[must_use]
+    pub fn options(&self) -> GameOptions {
+        self.options
     }
 
     /// Current phase.
@@ -215,7 +268,10 @@ impl Game {
     /// Ownership and cap: [`double_allowed`].
     #[must_use]
     pub fn can_offer_double(&self) -> bool {
-        self.phase == Phase::PreRoll && !self.double_offered_this_turn && double_allowed(&self.pos)
+        self.phase == Phase::PreRoll
+            && !self.options.crawford
+            && !self.double_offered_this_turn
+            && double_allowed(&self.pos)
     }
 
     /// Place the cube on the table (§7). Panics when [`Game::can_offer_double`]
@@ -377,7 +433,7 @@ impl Game {
         if let Some(winner) = finished_winner(&self.pos) {
             self.result = Some(GameResult {
                 winner,
-                points: game_points(&self.pos, winner),
+                points: game_points_with_jacoby(&self.pos, winner, self.options.jacoby),
             });
             self.phase = Phase::GameOver;
             return;
@@ -404,15 +460,22 @@ fn consume_die(remaining: &mut DiceRemaining, die: u8) {
 
 /// Match play (rules.md §8): first to N match points. The Match owns scores
 /// and the target across games; a finished [`Game`] yields a [`GameResult`]
-/// and the Match applies it. Crawford is OUT OF SCOPE (rules.md §10): the
-/// cube is always available, including after a side reaches one point from
-/// winning.
+/// and the Match applies it. Crawford is tracked statefully: the first game
+/// after a player reaches `target - 1` is the Crawford game (no doubling),
+/// then the cube returns. Jacoby is an optional per-match scoring rule.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Match {
     /// [white, black] match points.
     pub score: [u16; 2],
     /// Play to N (common values 7, 9, 11, 15).
     pub target: u16,
+    /// Rule options selected for this match.
+    pub options: MatchOptions,
+    /// True while the current/next game is the Crawford game.
+    pub crawford: bool,
+    /// True once the one Crawford game has been played (or was skipped by the
+    /// match ending); prevents a second Crawford game at 1-away vs 1-away.
+    pub crawford_played: bool,
 }
 
 /// Outcome of applying a game result to a match.
@@ -425,13 +488,23 @@ pub enum MatchOutcome {
 }
 
 impl Match {
-    /// A new match: first to `target` points. Panics if `target` is 0.
+    /// A new match: first to `target` points with standard options (Crawford
+    /// on, Jacoby off). Panics if `target` is 0.
     #[must_use]
     pub fn new(target: u16) -> Self {
+        Self::new_with_options(target, MatchOptions::default())
+    }
+
+    /// A new match with explicit Crawford/Jacoby options.
+    #[must_use]
+    pub fn new_with_options(target: u16, options: MatchOptions) -> Self {
         assert!(target > 0, "Match::new: target must be > 0");
         Self {
             score: [0, 0],
             target,
+            options,
+            crawford: false,
+            crawford_played: false,
         }
     }
 
@@ -441,13 +514,35 @@ impl Match {
     /// most 192 points, and saturation keeps the sum well-defined even for
     /// absurd targets (the match still ends at `>= target`).
     pub fn apply_game(&mut self, result: &GameResult) -> MatchOutcome {
+        let was_crawford = self.crawford;
         let idx = result.winner.index();
         self.score[idx] = self.score[idx].saturating_add(result.points);
         if self.score[idx] >= self.target {
-            MatchOutcome::Over(result.winner)
-        } else {
-            MatchOutcome::InProgress
+            if was_crawford {
+                self.crawford_played = true;
+            }
+            self.crawford = false;
+            return MatchOutcome::Over(result.winner);
         }
+
+        if !self.options.crawford {
+            self.crawford = false;
+            return MatchOutcome::InProgress;
+        }
+        if was_crawford {
+            // The one Crawford game has just been played; the cube returns.
+            self.crawford_played = true;
+            self.crawford = false;
+        } else if !self.crawford_played
+            && (self.score[0] == self.target - 1 || self.score[1] == self.target - 1)
+        {
+            // First time either player reaches one point short: next game is
+            // the Crawford game.
+            self.crawford = true;
+        } else {
+            self.crawford = false;
+        }
+        MatchOutcome::InProgress
     }
 }
 
@@ -722,6 +817,123 @@ mod tests {
             MatchOutcome::Over(Player::White)
         );
         assert_eq!(m.score, [6, 0]);
+    }
+
+    // --- Crawford / Jacoby options (B1) ---
+
+    #[test]
+    fn crawford_game_disables_doubling() {
+        let pos = pos_with_cube(1, None, Player::White);
+        let crawford = Game::with_position_with_options(
+            pos,
+            1,
+            GameOptions {
+                crawford: true,
+                jacoby: false,
+            },
+        );
+        assert!(!crawford.can_offer_double());
+        let normal = Game::with_position(pos, 1);
+        assert!(normal.can_offer_double());
+    }
+
+    #[test]
+    fn match_crawford_fires_once_after_reaching_one_away() {
+        let mut m = Match::new(5);
+        assert!(!m.crawford);
+        m.apply_game(&GameResult {
+            winner: Player::White,
+            points: 3,
+        });
+        assert_eq!(m.score, [3, 0]);
+        assert!(!m.crawford);
+        m.apply_game(&GameResult {
+            winner: Player::White,
+            points: 1,
+        });
+        assert_eq!(m.score, [4, 0]);
+        assert!(m.crawford, "first game after reaching 4 is Crawford");
+        assert!(!m.crawford_played);
+        m.apply_game(&GameResult {
+            winner: Player::Black,
+            points: 1,
+        });
+        assert_eq!(m.score, [4, 1]);
+        assert!(!m.crawford, "cube returns after the Crawford game");
+        assert!(m.crawford_played);
+        m.apply_game(&GameResult {
+            winner: Player::Black,
+            points: 2,
+        });
+        assert_eq!(m.score, [4, 3]);
+        assert!(!m.crawford, "Crawford does not fire again");
+    }
+
+    #[test]
+    fn post_crawford_tie_at_score_one_away_is_not_second_crawford() {
+        // Build the post-Crawford 4-4 score (match to 5) by hand: the one
+        // Crawford game has already been played.
+        let mut m = Match::new(5);
+        m.score = [4, 4];
+        m.crawford = false;
+        m.crawford_played = true;
+        m.apply_game(&GameResult {
+            winner: Player::White,
+            points: 1,
+        });
+        assert_eq!(m.score, [5, 4]);
+        assert!(!m.crawford);
+    }
+
+    #[test]
+    fn crawford_option_can_be_disabled() {
+        let mut m = Match::new_with_options(
+            5,
+            MatchOptions {
+                crawford: false,
+                jacoby: false,
+            },
+        );
+        m.apply_game(&GameResult {
+            winner: Player::White,
+            points: 4,
+        });
+        assert!(!m.crawford, "Crawford disabled keeps the cube available");
+    }
+
+    #[test]
+    fn jacoby_gammon_counts_single_until_cube_turned() {
+        let mut loser_points = [0i8; 24];
+        loser_points[18] = -15;
+        let unturned = Position {
+            points: loser_points,
+            bar: [0, 0],
+            off: [15, 0],
+            cube: Cube {
+                value: 1,
+                owner: None,
+            },
+            to_move: Player::White,
+        };
+        assert_eq!(
+            crate::score::game_points_with_jacoby(&unturned, Player::White, true),
+            1
+        );
+        assert_eq!(
+            crate::score::game_points_with_jacoby(&unturned, Player::White, false),
+            2
+        );
+        let turned = Position {
+            cube: Cube {
+                value: 2,
+                owner: Some(Player::White),
+            },
+            ..unturned
+        };
+        assert_eq!(
+            crate::score::game_points_with_jacoby(&turned, Player::White, true),
+            4
+        );
     }
 
     #[test]

@@ -109,6 +109,18 @@ impl Game {
         self.inner.seed()
     }
 
+    /// Is this game the Crawford game (doubling disabled)?
+    #[must_use]
+    pub fn crawford(&self) -> bool {
+        self.inner.crawford()
+    }
+
+    /// Is Jacoby scoring enabled for this game?
+    #[must_use]
+    pub fn jacoby(&self) -> bool {
+        self.inner.jacoby()
+    }
+
     /// The full save (version, seed, start, op log, recorded state),
     /// canonical JSON — resume with [`restore_game`].
     pub fn snapshot(&self) -> Result<String, JsValue> {
@@ -125,11 +137,32 @@ pub fn create_game(seed: &str) -> Result<Game, JsValue> {
         .map_err(js_err)
 }
 
+/// New game with explicit Crawford/Jacoby options.
+#[wasm_bindgen]
+pub fn create_game_with_options(seed: &str, crawford: bool, jacoby: bool) -> Result<Game, JsValue> {
+    game::create_game_with_options(seed, crawford, jacoby)
+        .map(|inner| Game { inner })
+        .map_err(js_err)
+}
+
 /// Resume a game from an arbitrary position (`PositionDto` JSON). Starts in
 /// `PreRoll`; invalid positions are `Err`.
 #[wasm_bindgen]
 pub fn create_game_from_position(position_json: &str, seed: &str) -> Result<Game, JsValue> {
     game::create_game_from_position(position_json, seed)
+        .map(|inner| Game { inner })
+        .map_err(js_err)
+}
+
+/// Resume-from-position with explicit Crawford/Jacoby options.
+#[wasm_bindgen]
+pub fn create_game_from_position_with_options(
+    position_json: &str,
+    seed: &str,
+    crawford: bool,
+    jacoby: bool,
+) -> Result<Game, JsValue> {
+    game::create_game_from_position_with_options(position_json, seed, crawford, jacoby)
         .map(|inner| Game { inner })
         .map_err(js_err)
 }
@@ -153,6 +186,18 @@ pub struct Match {
 #[wasm_bindgen]
 pub fn create_match(target: u16) -> Result<Match, JsValue> {
     game::create_match(target)
+        .map(|inner| Match { inner })
+        .map_err(js_err)
+}
+
+/// New match with explicit Crawford/Jacoby options.
+#[wasm_bindgen]
+pub fn create_match_with_options(
+    target: u16,
+    crawford: bool,
+    jacoby: bool,
+) -> Result<Match, JsValue> {
+    game::create_match_with_options(target, crawford, jacoby)
         .map(|inner| Match { inner })
         .map_err(js_err)
 }

@@ -38,7 +38,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use bg_core::Phase;
+use bg_core::{GameOptions, MatchOptions, Phase};
 
 use crate::dto::{
     DiceRemainingDto, GameResultDto, MatchDto, MatchOutcomeDto, MoveDto, OpeningRollDto, PhaseDto,
@@ -117,6 +117,12 @@ pub struct SaveDto {
     pub start: StartDto,
     pub ops: Vec<OpDto>,
     pub state: GameStateDto,
+    /// Crawford game flag (defaults false for pre-B1 snapshots).
+    #[serde(default)]
+    pub crawford: bool,
+    /// Jacoby scoring option (defaults false for pre-B1 snapshots).
+    #[serde(default)]
+    pub jacoby: bool,
 }
 
 /// The match save: score and target are plain data (no RNG continuity).
@@ -125,6 +131,16 @@ pub struct MatchSaveDto {
     pub version: u32,
     pub score: [u16; 2],
     pub target: u16,
+    /// Match rule options + Crawford state. Older snapshots omit these and
+    /// restore as the legacy (Crawford off, Jacoby off) match.
+    #[serde(default)]
+    pub crawford_enabled: bool,
+    #[serde(default)]
+    pub jacoby: bool,
+    #[serde(default)]
+    pub crawford_game: bool,
+    #[serde(default)]
+    pub crawford_played: bool,
 }
 
 fn err(msg: impl std::fmt::Display) -> FacadeError {
@@ -208,9 +224,19 @@ impl Game {
 /// `seed` is a DECIMAL STRING (u64 across the boundary; JS numbers lose
 /// precision above 2^53).
 pub fn create_game(seed: &str) -> Result<Game, FacadeError> {
+    create_game_with_options(seed, false, false)
+}
+
+/// New game with explicit Crawford/Jacoby options (`crawford` is the
+/// per-game Crawford flag, not the match option).
+pub fn create_game_with_options(
+    seed: &str,
+    crawford: bool,
+    jacoby: bool,
+) -> Result<Game, FacadeError> {
     let seed_u64 = parse_seed(seed)?;
     Ok(Game {
-        inner: bg_core::Game::new(seed_u64),
+        inner: bg_core::Game::new_with_options(seed_u64, GameOptions { crawford, jacoby }),
         seed: seed.to_owned(),
         start: StartDto::New,
         log: Vec::new(),
@@ -221,13 +247,27 @@ pub fn create_game(seed: &str) -> Result<Game, FacadeError> {
 /// Starts in `PreRoll`. Invalid positions are rejected with `Err` — the
 /// engine's `with_position` assertion can never fire.
 pub fn create_game_from_position(position_json: &str, seed: &str) -> Result<Game, FacadeError> {
+    create_game_from_position_with_options(position_json, seed, false, false)
+}
+
+/// Resume-from-position with explicit Crawford/Jacoby options.
+pub fn create_game_from_position_with_options(
+    position_json: &str,
+    seed: &str,
+    crawford: bool,
+    jacoby: bool,
+) -> Result<Game, FacadeError> {
     let seed_u64 = parse_seed(seed)?;
     let position: PositionDto = from_json(position_json, "position")?;
     let core = position.to_core();
     core.validate()
         .map_err(|e| err(format!("invalid position: {e:?}")))?;
     Ok(Game {
-        inner: bg_core::Game::with_position(core, seed_u64),
+        inner: bg_core::Game::with_position_with_options(
+            core,
+            seed_u64,
+            GameOptions { crawford, jacoby },
+        ),
         seed: seed.to_owned(),
         start: StartDto::Position { position },
         log: Vec::new(),
@@ -383,6 +423,18 @@ impl Game {
         self.inner.can_offer_double()
     }
 
+    /// Is this game the Crawford game (cube disabled)?
+    #[must_use]
+    pub fn crawford(&self) -> bool {
+        self.inner.options().crawford
+    }
+
+    /// Is Jacoby scoring enabled for this game?
+    #[must_use]
+    pub fn jacoby(&self) -> bool {
+        self.inner.options().jacoby
+    }
+
     /// The game seed, as a decimal string.
     #[must_use]
     pub fn seed(&self) -> String {
@@ -398,6 +450,8 @@ impl Game {
             start: self.start.clone(),
             ops: self.log.clone(),
             state: self.recorded_state(),
+            crawford: self.inner.options().crawford,
+            jacoby: self.inner.options().jacoby,
         };
         to_json(&save)
     }
@@ -416,13 +470,17 @@ pub fn restore_game(snapshot_json: &str) -> Result<Game, FacadeError> {
         )));
     }
     let seed_u64 = parse_seed(&save.seed)?;
+    let options = GameOptions {
+        crawford: save.crawford,
+        jacoby: save.jacoby,
+    };
     let mut inner = match &save.start {
-        StartDto::New => bg_core::Game::new(seed_u64),
+        StartDto::New => bg_core::Game::new_with_options(seed_u64, options),
         StartDto::Position { position } => {
             let core = position.to_core();
             core.validate()
                 .map_err(|e| err(format!("invalid saved position: {e:?}")))?;
-            bg_core::Game::with_position(core, seed_u64)
+            bg_core::Game::with_position_with_options(core, seed_u64, options)
         }
     };
     for op in &save.ops {
@@ -519,11 +577,20 @@ pub struct Match {
 /// A new match: first to `target` points. `Err` when `target` is 0 (the
 /// engine's `Match::new` assertion can never fire).
 pub fn create_match(target: u16) -> Result<Match, FacadeError> {
+    create_match_with_options(target, true, false)
+}
+
+/// New match with explicit Crawford/Jacoby options.
+pub fn create_match_with_options(
+    target: u16,
+    crawford: bool,
+    jacoby: bool,
+) -> Result<Match, FacadeError> {
     if target == 0 {
         return Err(err("Match::new: target must be > 0"));
     }
     Ok(Match {
-        inner: bg_core::Match::new(target),
+        inner: bg_core::Match::new_with_options(target, MatchOptions { crawford, jacoby }),
     })
 }
 
@@ -556,6 +623,10 @@ impl Match {
             version: SAVE_VERSION,
             score: self.inner.score,
             target: self.inner.target,
+            crawford_enabled: self.inner.options.crawford,
+            jacoby: self.inner.options.jacoby,
+            crawford_game: self.inner.crawford,
+            crawford_played: self.inner.crawford_played,
         })
     }
 }
@@ -577,6 +648,12 @@ pub fn restore_match(snapshot_json: &str) -> Result<Match, FacadeError> {
         inner: bg_core::Match {
             score: save.score,
             target: save.target,
+            options: MatchOptions {
+                crawford: save.crawford_enabled,
+                jacoby: save.jacoby,
+            },
+            crawford: save.crawford_game,
+            crawford_played: save.crawford_played,
         },
     })
 }
@@ -972,5 +1049,61 @@ mod save_tests {
         bad["version"] = serde_json::json!(SAVE_VERSION);
         bad["target"] = serde_json::json!(0);
         assert!(restore_match(&serde_json::to_string(&bad).unwrap()).is_err());
+    }
+
+    #[test]
+    fn game_options_round_trip_and_legacy_defaults() {
+        let g = create_game_with_options("7", true, true).unwrap();
+        assert!(g.crawford());
+        assert!(g.jacoby());
+        let snap = g.snapshot().unwrap();
+        let value: serde_json::Value = serde_json::from_str(&snap).unwrap();
+        assert_eq!(value["crawford"], true);
+        assert_eq!(value["jacoby"], true);
+        let restored = restore_game(&snap).unwrap();
+        assert!(restored.crawford());
+        assert!(restored.jacoby());
+        assert!(!restored.can_offer_double());
+
+        // Pre-B1 snapshots have no option fields: they restore as the legacy
+        // (Crawford off, Jacoby off) game.
+        let legacy_game = create_game("7").unwrap();
+        let mut legacy: serde_json::Value =
+            serde_json::from_str(&legacy_game.snapshot().unwrap()).unwrap();
+        legacy.as_object_mut().unwrap().remove("crawford");
+        legacy.as_object_mut().unwrap().remove("jacoby");
+        let restored = restore_game(&serde_json::to_string(&legacy).unwrap()).unwrap();
+        assert!(!restored.crawford());
+        assert!(!restored.jacoby());
+    }
+
+    #[test]
+    fn match_options_round_trip_and_legacy_defaults() {
+        let mut m = create_match_with_options(5, true, true).unwrap();
+        let win4 = serde_json::json!({"winner": "white", "points": 4});
+        m.apply_game(&win4.to_string()).unwrap();
+        let dto: MatchDto = serde_json::from_str(&m.score().unwrap()).unwrap();
+        assert!(dto.crawford_enabled);
+        assert!(dto.jacoby);
+        assert!(dto.crawford_game);
+        let snap = m.snapshot().unwrap();
+        let restored = restore_match(&snap).unwrap();
+        assert_eq!(restored.score().unwrap(), m.score().unwrap());
+
+        let mut legacy: serde_json::Value = serde_json::from_str(&snap).unwrap();
+        for key in [
+            "crawford_enabled",
+            "jacoby",
+            "crawford_game",
+            "crawford_played",
+        ] {
+            legacy.as_object_mut().unwrap().remove(key);
+        }
+        let restored = restore_match(&serde_json::to_string(&legacy).unwrap()).unwrap();
+        let dto: MatchDto = serde_json::from_str(&restored.score().unwrap()).unwrap();
+        assert!(!dto.crawford_enabled);
+        assert!(!dto.jacoby);
+        assert!(!dto.crawford_game);
+        assert!(!dto.crawford_played);
     }
 }

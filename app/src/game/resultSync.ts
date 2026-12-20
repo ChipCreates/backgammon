@@ -96,6 +96,9 @@ export function buildResultRecordForView(
     scoreAfter: [view.match.score[0], view.match.score[1]],
     matchOver: view.matchOver,
     matchWinner: view.matchWinner,
+    crawford_enabled: view.match.crawford_enabled ?? true,
+    jacoby: view.match.jacoby ?? false,
+    crawford_game: view.crawfordGame === true,
   });
 }
 

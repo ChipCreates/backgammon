@@ -12,7 +12,7 @@ Tabula is an offline backgammon game with a photoreal 3D board. Play a friend on
 
 - **A board worth looking at.** The board, checkers, dice and cube were authored in Blender/Cycles and are rendered live in Three.js. Orbit, zoom and switch between iso, top and low camera views.
 - **Adaptive quality.** The scene measures real animation frame pacing (and GPU timer queries where the browser exposes them) and steps down render scale, shadow detail, highlight motion and orbit inertia if frames stay slow. The highlight pulse also slows when the tab is unfocused or the device reports a low battery.
-- **Real matches.** Opening roll, bar entry, hitting, bear-off, gammons, backgammons and the doubling cube, played to 3, 5, 7 or 11 points.
+- **Real matches.** Opening roll, bar entry, hitting, bear-off, gammons, backgammons and the doubling cube, played to 3, 5, 7 or 11 points. Match play supports the Crawford rule (on by default) and an optional Jacoby rule; both are chosen per table in the Lobby.
 - **Private by design.** Everything lives on your device. Export a JSON backup, import it back, or wipe it all from Settings → Your data.
 - **Play anywhere.** Desktop, tablet and phone layouts, an installable offline web app, and native desktop and Android builds.
 - **Your table, your people.** Create up to 8 local players and name your computer opponents. Keep up to 8 matches in progress and resume any of them exactly where you left off.
@@ -61,6 +61,8 @@ A normal win is worth 1 point. If your opponent hasn't borne off a single checke
 
 Before rolling, the player whose turn it is may offer a double. The opponent either accepts, and the stakes double, or declines and forfeits the game at its current value. After accepting, the cube's owner is the only one who can redouble. The cube is capped at 64. The computer opponent never offers a double, but it will answer yours.
 
+Match play uses the **Crawford rule** by default: the first game after a player reaches one point short of the match target is played without the cube. The optional **Jacoby rule** (off by default) counts gammons and backgammons as a single game until the cube has been turned. Both options are chosen per table in the Lobby.
+
 ### Controls
 
 | Action | Desktop | Touch |
@@ -79,8 +81,7 @@ Undo restores the exact position, remaining dice, cube and score. The move list 
 
 Tabula is deliberately a small, honest game. The current build has:
 
-- no accounts, online play or ELO ratings
-- no Crawford rule
+- no accounts, online play, money play or ELO ratings
 - a casual computer opponent that plays by simple heuristics, not a strong AI
 - no tutorial animations, daily challenges or achievements yet
 

@@ -77,6 +77,8 @@ export interface TableView {
   whiteProfileId: string | null;
   blackProfileId: string | null;
   blackBotId: string | null;
+  /** True while this game is the Crawford game (cube disabled). */
+  crawfordGame?: boolean;
 }
 
 interface UndoEntry {
@@ -99,6 +101,10 @@ export interface CreateOptions {
   target: number;
   /** Base seed for the match; game 1 uses it directly. */
   seed: string;
+  /** Crawford rule for the match (default true, standard match play). */
+  crawford?: boolean;
+  /** Optional Jacoby scoring rule (default false). */
+  jacoby?: boolean;
   /** Optional QA fixture id: every game starts from that near-end position. */
   fixture?: string | null;
   /**
@@ -134,12 +140,16 @@ export function isMatchComplete(match: MatchScore): boolean {
 }
 
 /** New game from the initial position, or from a QA fixture when one is set. */
-function createGameForFixture(fixtureId: string | null, seed: string): WasmGame {
+function createGameForFixture(
+  fixtureId: string | null,
+  seed: string,
+  rules: { crawford: boolean; jacoby: boolean },
+): WasmGame {
   const fixture = getFixture(fixtureId);
   if (fixture === null) {
-    return newGame(seed);
+    return newGame(seed, rules);
   }
-  return gameFromPosition(JSON.stringify(fixture.position), seed);
+  return gameFromPosition(JSON.stringify(fixture.position), seed, rules);
 }
 
 /**
@@ -218,7 +228,9 @@ export class TableController {
   /** Start a new match with a fresh opening-roll game. */
   static create(options: CreateOptions): TableController {
     const target = Math.max(1, Math.floor(options.target));
-    const match = newMatch(target);
+    const crawford = options.crawford ?? true;
+    const jacoby = options.jacoby ?? false;
+    const match = newMatch(target, { crawford, jacoby });
     const seed = seedForGame(options.seed, 0);
     const fixture = parseFixture(options.fixture ?? null);
     const whiteName = sanitizeStoredName(options.whiteName, DEFAULT_WHITE_NAME);
@@ -226,7 +238,8 @@ export class TableController {
     const identity = sanitizeTableIdentity(options, options.mode);
     let game: WasmGame;
     try {
-      game = createGameForFixture(fixture, seed);
+      // The first game of a match is never the Crawford game.
+      game = createGameForFixture(fixture, seed, { crawford: false, jacoby });
     } catch (error) {
       match.free();
       throw new Error(wasmErrorMessage(error), { cause: error });
@@ -396,6 +409,7 @@ export class TableController {
       whiteProfileId: this.whiteProfileId,
       blackProfileId: this.blackProfileId,
       blackBotId: this.blackBotId,
+      crawfordGame: this.game.crawford(),
     };
   }
 
@@ -752,7 +766,10 @@ export class TableController {
     const over = isMatchOver(matchNow);
     this.mutate(actor, () => {
       if (over) {
-        const fresh = newMatch(matchNow.target);
+        const fresh = newMatch(matchNow.target, {
+          crawford: matchNow.crawford_enabled ?? true,
+          jacoby: matchNow.jacoby ?? false,
+        });
         this.match.free();
         this.match = fresh;
         this.turns = [];
@@ -761,9 +778,13 @@ export class TableController {
         this.resultApplied = false;
         this.gameOverReason = null;
       }
+      const rulesNow = this.readMatch();
       const seed = seedForGame(this.seedBase, this.seedCursor);
       this.seedCursor += 1;
-      const next = createGameForFixture(this.fixture, seed);
+      const next = createGameForFixture(this.fixture, seed, {
+        crawford: rulesNow.crawford_game ?? false,
+        jacoby: rulesNow.jacoby ?? false,
+      });
       this.game.free();
       this.game = next;
       this.gameNumber += 1;

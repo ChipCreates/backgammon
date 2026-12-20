@@ -87,6 +87,18 @@ pub fn game_points(pos: &Position, winner: Player) -> u16 {
     pos.cube.value * u16::from(multiplier(pos, winner))
 }
 
+/// Point score when the optional Jacoby rule is in force: while the cube is
+/// still centred/turned (value 1), a gammon or backgammon counts as a single
+/// game; once a double has been accepted (value > 1) normal scoring applies.
+#[must_use]
+pub fn game_points_with_jacoby(pos: &Position, winner: Player, jacoby: bool) -> u16 {
+    if jacoby && pos.cube.value == 1 {
+        pos.cube.value
+    } else {
+        game_points(pos, winner)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

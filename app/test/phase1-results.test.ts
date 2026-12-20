@@ -235,6 +235,18 @@ describe('reconcileResult: recording at gameover', () => {
     const record = out.store.results[0] as GameResultRecord;
     expect(record).toMatchObject({ matchOver: true, matchWinner: 'white', scoreAfter: [5, 3], target: 5 });
   });
+
+  it('records the match rule options on the ledger record', () => {
+    const view = gameOver({
+      match: { score: [2, 0], target: 5, crawford_enabled: true, jacoby: true, crawford_game: true },
+      crawfordGame: true,
+    });
+    const record = buildResultRecordForView('table-a', view, undefined, 7000);
+    expect(record).not.toBeNull();
+    expect(record?.crawford_enabled).toBe(true);
+    expect(record?.jacoby).toBe(true);
+    expect(record?.crawford_game).toBe(true);
+  });
 });
 
 describe('reconcileResult: undo, redo, next game and fixtures', () => {

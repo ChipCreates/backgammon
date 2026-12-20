@@ -181,9 +181,10 @@ export function About({ activeProfileName }: AboutProps) {
                   doubles with a simple pip-count rule.
                 </li>
                 <li>
-                  <strong>Rules scope:</strong> no Crawford rule; the doubling cube is capped at 64 (a house variant of
-                  this table, not a standard rule). No money play. QA fixture starts are labelled and excluded from
-                  leaderboards.
+                  <strong>Rules scope:</strong> match play supports the Crawford rule (on by default) and an optional
+                  Jacoby rule (off by default), both selectable per table in the Lobby; the doubling cube is capped at 64
+                  (a house variant of this table, not a standard rule). No money play. QA fixture starts are labelled and
+                  excluded from leaderboards.
                 </li>
                 <li>
                   <strong>No cloud:</strong> there is no online play, sync, account system, telemetry or crash reporting.
