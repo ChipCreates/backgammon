@@ -1,8 +1,7 @@
 # Tabula — Backgammon
 
-An offline, local-table backgammon game with a photoreal 3D board built from the
-user's texture pack in Blender/Cycles and rendered in Three.js, wrapped in the
-Tabula HUD adapted from the Stitch designs.
+An offline, local-table backgammon game with a photoreal 3D board built in
+Blender/Cycles and rendered in Three.js, wrapped in the Tabula HUD.
 
 ![Tabula Backgammon on desktop, tablet and phone](docs/screenshots/tabula-every-screen.webp)
 
@@ -29,15 +28,13 @@ The Cycles beauty render used as the Lobby/Settings hero is
 [`app/public/3d/preview_table.webp`](app/public/3d/preview_table.webp)
 (copy: [hero-render.webp](docs/screenshots/hero-render.webp)).
 
-- Rules engine: Rust (`crates/bg-core`) — verified by a pinned spec + corpus,
-  brute-force cross-checks and fuzzing.
+- Rules engine: Rust (`crates/bg-core`) — verified by a test corpus, brute-force
+  cross-checks and fuzzing.
 - Game boundary: `crates/bg-wasm` (seed + operation-log saves, canonical DTOs).
 - Frontend: React + Vite + TypeScript; Three.js table under `app/src/three/`.
-- Art: Blender 5.3 script (`tools/blender/build_board.py`) authoring geometry,
-  UVs, PBR texture derivatives, Cycles AO/lightmap bakes and the beauty render.
-- HUD: adapted from the Stitch designs in `assets/designs/` (generated under
-  the game's former name; brand text was updated in-repo for the Tabula
-  rebrand), desktop / tablet / phone layouts, self-hosted fonts and icons.
+- 3D art: Blender/Cycles-authored board, checkers, dice and cube; runtime
+  assets live under `app/public/3d/`.
+- HUD: desktop / tablet / phone layouts, self-hosted fonts and icons.
 - Platform: a shared WebGL2 hardware probe (`app/src/platform/hardware.ts`)
   classifies GPU vs software rendering and drives scene quality; local profiles,
   named computer opponents and up to 8 saved tables live on this device.
@@ -173,7 +170,7 @@ GPU FPS remains unmeasured).
   (query `match=` accepts 1 too). Seed for game N is `splitmix64(base, N)`, so
   "Next game" stays deterministic.
 
-### Local Leaderboards, results ledger and data ownership (Phase 1)
+### Local leaderboards, results ledger and data ownership
 
 - **Results ledger** (`tabula.results.v1`): every completed **non-fixture**
   game adds one record with captured names + identities (local profile / named
@@ -212,9 +209,9 @@ GPU FPS remains unmeasured).
   keys, honest limits (real-GPU performance unverified; casual bot; 64-cube cap;
   no Crawford), credits/licenses and the unresolved provenance for source
   textures. Rules contains a numbered board diagram and the pinned rules the
-  engine is tested against. Both are in-app references; the authoritative spec
-  remains `docs/rules.md`.
-- **Phase 1 scope:** this phase does not add the animated tutorial, daily
+  engine is tested against. Both are in-app references; the engine's test corpus
+  pins the same rules.
+- **Current scope:** this build does not add the animated tutorial, daily
   challenges, achievements, bonuses/power-ups, stronger AI or an offline PWA.
   Results recording begins with this build; a saved game-over table is counted
   when it is opened (earlier games in a match that already ended cannot be
@@ -312,11 +309,10 @@ This rebuilds wasm and the frontend, then runs
 Build prerequisites are Rust 1.99.1 with the Android targets in
 `rust-toolchain.toml`, Node 24, JDK 17, Android SDK platform 37/build-tools,
 NDK 28.2.13676358, and a local release keystore. The keystore is **not** in the
-repository: `gen/android/keystore.properties` (gitignored) points at
-`<local-release-keystore>`; its password is in
-the sibling `<local-release-keystore-password>`. Back both up — updates must be
-signed with the same key. This is a local release key, not a Play Store upload
-key. The build signs the APK with that key (APK Signature Scheme v2).
+repository. Create `gen/android/keystore.properties` (gitignored) pointing at a
+keystore kept outside the repository and back it up — updates must be signed
+with the same key. This is a local release key, not a Play Store upload key.
+The build signs the APK with that key (APK Signature Scheme v2).
 
 Android 15+ draws the WebView edge-to-edge. `MainActivity.kt` applies system-bar
 and display-cutout insets to the WebView with layout margins (WebView ignores
@@ -360,51 +356,13 @@ AAB/Play Store upload or non-arm64 ABIs were built.
   `legal_plays`; it is not the planned neural AI. Two-player hotseat is the
   default.
 
-## 3D pipeline
+## 3D assets
 
-All runtime 3D assets live in `app/public/3d/` and are served at `./3d/...`.
-
-```bash
-# Rebuild textures, geometry, bakes, manifest and beauty render (headless).
-# Add `-- --fast` for a quick pass or `-- --no-bake --no-render` for geometry only.
-blender -b --factory-startup --python tools/blender/build_board.py
-```
-
-Outputs:
-
-- `board.glb` — static board: walnut frame/bar, emerald felt, 24 inlaid oak and
-  dark-walnut points, brass trim/hinges/plaque. Carries UV0 (materials) and UV1
-  (lightmap/AO).
-- `pieces.glb` — `Checker_Light`, `Checker_Dark` (lathe-turned, ringed),
-  `Die` (rounded ivory, recessed dark pips) and `DoublingCube` (brass with
-  gold-on-lacquer numerals), pivoted for runtime placement.
-- `textures/` — albedo maps from the user's asset pack plus procedurally derived
-  normal/roughness maps; brass and cube-numeral atlas are generated. No
-  third-party art or HDRI downloads.
-- `board_ao.webp` — 2K Cycles AO bake on UV1 (applied to the board meshes
-  only; `channel = 1`, linear, `flipY = false`).
-- `board_light.hdr` — 1K studio diffuse lightmap (UV1). It is used as a
-  low-intensity supplement to the real-time key/fill/environment pass; see
-  `docs/3d-assets.md` for bake settings and the composition decision.
-- `manifest.json` — runtime source of truth for board geometry, point columns,
-  stack spacing, dice/cube face normals, material and bake specs.
-- `preview_table.webp` — 16:9 Cycles beauty render used in the Lobby/Settings.
-  The wooden dice cups are staged in the poster and the `.blend`; they are not
-  part of the playable GLBs.
-
-The editable Blender source is saved to `assets/3d/tabula_board.blend`.
-`docs/3d-art-direction.md` is the working art/technical contract;
-`docs/3d-assets.md` records the actual build, bake settings, sizes and known
-deviations. `docs/threejs-blender-integration.md` is the user-supplied
-reference guide for the bake/glTF/compression approach.
-
-Three.js loads the manifest and GLBs, builds the PBR material library from the
-user's textures, and lights the table with a procedural studio environment,
-warm key + cool rim, soft shadows and ACES tone mapping. No mesh raycasting is
-used for input; clicks are resolved through a ray/plane + analytic boxes so
-hit-testing matches the camera. Dice and cube top faces are set from the
-manifest's face-normal maps. Input, animations and camera presets are all
-driven by the engine's `Position`/`Move` DTOs.
+Runtime 3D assets live in `app/public/3d/` and are served at `./3d/...`:
+`board.glb`, `pieces.glb`, board/dice/cube textures, `board_ao.webp`,
+`board_light.hdr`, `manifest.json` and the `preview_table.webp` beauty render.
+The editable Blender source, raw source art and source-art generation tooling
+are maintained locally and are not part of this repository.
 
 ## Verification
 
@@ -414,139 +372,40 @@ From the repo root unless noted:
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 cargo test --workspace
-python3 tools/corpus/validate.py
-python3 tools/assets/check.py        # checks the original assets/build only
-python3 tools/blender/validate_assets.py   # GLB/manifest/UV1/AO/HDR checks
+python3 tools/assets/check.py
 cd app
 npx tsc --noEmit
 npm run lint
 npm test
 npm run build
-npm run webgl-smoke                  # existing offscreen WebGL baseline
-# With a dev server running on :5174 (npm run dev -- --host 127.0.0.1 --port 5174):
-npm run ui-audit                     # screenshots + console/overflow/hardware audit at 3 viewports (Lobby/Table/Settings/Profiles/Leaderboards/Rules/About)
-npm run ui-flow                      # core real-wasm gameplay E2E (undo/resume/cube/match/corrupt save/bot)
-npm run ui-followup                  # hardware display, profiles, named opponents, multi-table + terminate, migration, corrupt stores
-npm run ui-phase1                    # Phase 1: real game result + leaderboard, undo/redo ledger, terminate survival, export/import/clear, About/Rules
-npm run ui-rebrand                   # Tabula rename: legacy storage/backup migration, new export format, brand checks
-npm run ui-interaction               # canvas/touch regression: tap highlighted off tray to bear off; right-edge point destination
+npm run webgl-smoke                  # offscreen WebGL baseline
 ```
 
-In this sandbox, the default cache/temp under `/home/user` is read-only, so
-run browser/Blender commands with `TMPDIR=.work/tmp` (and
-`npm_config_cache=.work/npm-cache` for npm installs). `app/scripts/ui-audit.mjs`
-captures Lobby/Table/Settings/Profiles/Leaderboards/Rules/About at 1440×1024,
-1024×768 and 390×884 into `.work/shots/`, records console/page/request errors,
-checks for horizontal overflow and reads the hardware attributes/status plus the
-data-card presence. `app/scripts/ui-flow.mjs` drives the real game through the
-DOM "Moves" panel with reduced motion: opening roll/move/undo, save/resume via
-Local tables, cube offer/accept/undo/decline, a full 7-point match, keyboard
-bear-off, corrupt-legacy-save recovery and a casual-bot reply.
-`app/scripts/ui-followup.mjs` covers hardware consistency, profile/opponent CRUD
-+ validation, named human/computer names at the table and in history, hotseat
-Guest/other-profile selection, multi-table reload + open/restore + terminate
-cancel/confirm, legacy save migration and corrupt stores.
-`app/scripts/ui-phase1.mjs` plays a real normal game to game over and verifies
-the recorded ledger + leaderboards, undo removal/redo idempotence, survival
-across table termination, the full backup flow (download, invalid file, cancel,
-replace/reload, clear-all/cancel), seeded computer-opponent rows, corrupt
-results handling, and About/Rules content + links.
-`app/scripts/ui-rebrand.mjs` simulates the pre-rename storage layout (all
-legacy keys), verifies the one-time migration to `tabula.*` and removal of the
-old keys (profiles, settings, tables, results), checks the legacy single save
-still becomes a table, verifies new `tabula-backup` exports and legacy
-`tavla3d-backup` import with the rename warning, and asserts the visible brand
-(no old brand on Lobby/About) and new storage keys.
-`app/scripts/ui-interaction.mjs` drives real canvas pointer/touch clicks (not the
-accessible move buttons): it selects a checker and clicks the highlighted off
-tray to bear off on desktop, taps the tray on a phone touch context, and enters
-from the bar onto far-right point 24. This is the regression for the reported
-“tray highlights but the tap does nothing” bug.
+The harnesses under `app/scripts/` add browser and gameplay coverage. With a
+dev server on `:5174` (`npm run dev -- --host 127.0.0.1 --port 5174`):
 
-Final verification evidence from the completed Phase 1 + Tabula rebrand build:
+```bash
+npm run ui-audit                     # screenshots, console/overflow/hardware audit at three viewports
+npm run ui-flow                      # core real-wasm gameplay E2E
+npm run ui-followup                  # profiles, named opponents, multi-table, migrations, corrupt stores
+npm run ui-phase1                    # results, leaderboards, backup/export/import/clear, About/Rules
+npm run ui-rebrand                   # storage/backup migration and brand checks
+npm run ui-interaction               # canvas/touch input regression
+```
 
-- `npx tsc --noEmit`: pass · `npm run lint` (whole app): pass · `npm test`:
-  **15 files, 286 tests pass** (59 hardware, 56 scene, 27 controller, 30 UI
-  helpers, 21 tables, 19 profiles, 17 backup, 16 results, 15 phase-1 identity,
-  13 result-sync, 8 storage-migration, 3 bridge, 2 wasm-parity) ·
-  `npm run build`: pass (one >500 kB JS chunk warning; 1.16 MB minified / 312 kB
-  gzip) · `npm run webgl-smoke`: mean diff 0 / max 0.
-- `npm run ui-audit`: PASS at 1440×1024, 1024×768, 390×884 on both the dev
-  server and the production `vite preview` build — Lobby/Table/Settings/
-  Profiles/Leaderboards/Rules/About captured (with the data card on Settings),
-  no page/console/request errors, no horizontal overflow, `boardReady=true`,
-  brand checks pass (title/wordmark `Tabula`, no old brand in visible text),
-  hardware attributes present (`software/low/software` and the SwiftShader
-  renderer on this machine), Settings "Software fallback".
-- `npm run ui-flow`: PASS on dev and production preview — normal flow,
-  undo/resume via Local tables, cube accept/decline/undo, 7-point match (7–0) +
-  New match, keyboard `B` bear-off, corrupt-legacy-save notice, casual bot
-  reply.
-- `npm run ui-phase1`: PASS on dev and production preview — real normal game →
-  attributed result → leaderboard rows/recent results, undo removes the record,
-  redo re-adds the same canonical id (1 result, no duplicate), results survive
-  table termination, export download/invalid import/cancel/import/reload (counts,
-  settings, profiles, results, leaderboard), clear-all cancel/confirm resets
-  defaults, seeded computer-opponent rows + match-ended badge, corrupt-results
-  notice/empty leaderboard, About/Rules content and footer/nav links.
-- `npm run ui-interaction`: PASS on dev and production preview — desktop click
-  on the highlighted off tray bears off and ends the game; bar → right-edge
-  point 24 works on the canvas; phone touch tap on the off tray bears off.
-- `npm run ui-rebrand`: PASS on dev and production preview — pre-rename
-  profiles/settings/tables/results keys move to `tabula.*` and the old keys are removed; the migrated leaderboard
-  ranks Elena V. and Rita B.; a pre-rename `tavla3d.save.v1` still becomes a
-  Local table; new export is `tabula-backup-YYYY-MM-DD.json` with app name
-  Tabula; a pre-rename backup imports with a rename warning, restores the
-  exported profiles/settings and leaves only `tabula.*` keys; Lobby/Footer/
-  About show Tabula with no old brand.
-- `npm run ui-followup`: PASS on dev and production preview — hardware display
-  consistency, profiles/opponents CRUD + validation + delete/cancel +
-  active/default fallback, named human/computer names in player cards and
-  history (Sam vs Rita), Guest + another-profile hotseat, multi-table reload /
-  open-restore / terminate cancel+confirm for non-active and active tables,
-  legacy-save migration, corrupt tables/profiles stores, and starting a match
-  after discarding corrupt data. Capacity 8 was additionally exercised (blocked
-  with notice, terminate frees a slot, start works) and a real pre-follow-up
-  `tabula.save.v1` fixture migrated/restored.
-- Hardware-specific evidence (three-scene): 59 classifier/probe tests; headless
-  SwiftShader reports software with 1024 shadow map and idle 0 renders; a
-  spoofed NVIDIA RTX 3080 renderer string produced `hardware/high/quality =
-  hardware`, DPR 2 and a 2048 shadow map on the wide desktop test stage, orbit
-  inertia on and 30 checkers. Real physical-GPU verification/frame rate is
-  **not** available in this GPU-less sandbox.
-- Rust (unchanged by Phase 1; re-run): `cargo fmt --check` pass,
-  `cargo clippy --all-targets -- -D warnings` pass, `cargo test --workspace`
-  pass (76 + 5 + 5 + 3 + 21 tests; pre-existing suites untouched; doctests need
-  a writable `TMPDIR` in this sandbox).
-- Corpus validator: 37 cases pass. Original asset manifest/budget: 2,286,776
-  bytes of 3,145,728 pass (the 3D payload lives under `app/public/3d/`, not
-  `assets/build/`).
-- Blender `validate_assets.py` (rebrand rebuild): **227 checks**, 0 warnings,
-  0 failures, including asset id `tabula-board`, no former brand in the
-  manifest and plaque engraving `TABULA`. Khronos glTF validator on the final
-  GLBs: 0 errors / 0 warnings (only expected unused-UV infos because textures
-  are external); board 8,934 tris / 2 UV sets, pieces 12,383 tris / 1 UV set.
-  Runtime 3D payload ≈ 14.1 MB (8.4 MB textures, 4.0 MB HDR lightmap, 0.58 MB
-  AO, 0.69 MB GLBs, 0.19 MB preview, 0.02 MB manifest).
+`ui-audit` captures Lobby / Table / Settings / Profiles / Leaderboards / Rules /
+About at 1440×1024, 1024×768 and 390×884. Headless Chromium on a GPU-less
+machine uses software WebGL; the scene detects that and switches to its
+reduced-effects path. Real-GPU frame rates are not measured in this environment.
 
-Note on headless performance: Chromium here uses software WebGL
-(SwiftShader). The scene now detects that, requests the high-performance
-context for GPU browsers, and switches to the software quality path here (DPR
-1.25/1.5, 1024 shadow map, static highlights, no orbit inertia). Idle rendering
-was measured at **0 renders over 4–5 s** after the on-demand-render pass; while
-actively drawing, software interaction is still slow (roughly 350–700 ms per
-rendered frame in this environment), and hardware-accelerated frame rate could
-not be measured (no usable GPU driver). The audit disables finite animations
-for deterministic screenshots; the E2E scripts use reduced motion.
-
-Rust and wasm layering rules live in `.rules`; the 3D work is a frontend/asset
-layer and does not change `bg-core`, `bg-wasm`, or the rule corpus.
+If the default cache/temp is read-only, use `TMPDIR=.work/tmp` (and
+`npm_config_cache=.work/npm-cache` for npm installs).
 
 ## Rename compatibility (Tavla 3D → Tabula)
 
 This release renames the game to **Tabula**. The engine, rules, assets and
 features are unchanged; the board plaque, hero render, UI, package/product
-metadata, Stitch reference labels, docs and screenshots carry the new name.
+metadata and screenshots carry the new name.
 
 Existing local data is **migrated automatically**: pre-rename `tavla3d.*`
 storage keys are moved once to the `tabula.*` keys at boot and the old keys are
@@ -557,9 +416,6 @@ under the new keys; new exports use `tabula-backup` and
 both current and pre-rename keys. Git history is not rewritten and still
 contains the former name.
 
-See [docs/rebrand-tabula.md](docs/rebrand-tabula.md) for the full mapping and
-legacy exceptions.
-
 ## Repository map
 
 ```
@@ -567,97 +423,28 @@ crates/                 Rust engine, wasm facade, CLI (rules + parity)
 app/src/game/           wasm controller, profiles/opponents, multi-table store, bot, notation,
                         results ledger + stats, backup format, identity/result sync
 app/src/ui/             Lobby/Table/Profiles/Settings/Leaderboard/About/Rules
-                        screens, data card, footer, HUD components
+                        screens and HUD components
 app/src/three/          Three.js table scene, manifest/layout/picking/selection
 app/src/platform/       PlatformBridge + shared WebGL2 hardware probe
 app/src/styles/         design tokens + responsive HUD CSS
-app/scripts/            ui-audit, ui-flow, ui-followup, ui-phase1, ui-rebrand, ui-interaction, webgl-smoke harnesses
+app/scripts/            browser UI/WebGL harnesses
 app/public/3d/          runtime 3D models, bakes, textures, manifest, preview
-tools/blender/          reproducible Blender build + texture derivation
-assets/raw, assets/build user's original textures + normalized WebP assets
-assets/designs/         Stitch UI designs, 3D reference and design system
-docs/                   rules, architecture, ADRs, 3D art direction/pipeline
+assets/build/           normalized WebP runtime imagery
+assets/MANIFEST.tsv     integrity manifest for the asset build
+docs/screenshots/       README captures
+tools/assets/check.py   asset integrity + budget check used by CI
+justfile                build and verification recipes
+.github/workflows/      CI workflow
 ```
 
-## Open decisions / notes
+Internal design references, raw source art, Blender sources, asset-generation
+tooling and planning notes are kept locally and are intentionally excluded from
+this repository.
 
-- **Generated runtime assets:** `app/public/3d/` holds the GLB/texture/bake
-  outputs so the app runs from git. They are reproducible with the Blender
-  script; the original `.rules` §11 "do not commit generated files" clause was
-  written before the 3D layer and this exception is recorded for the
-  orchestrator rather than hidden.
-- **Brand artwork:** the app icon (`assets/raw/brand/tabula_icon.webp`) and
-  word art (`assets/raw/brand/tabula_wordart.webp`) were supplied by the project
-  owner on 2026-12-20 for the Linux/Android icons and the README cross-device
-  composite. Their generating tool/model/licence are unknown.
-- **Material names:** The names used by the 3D layer (`FrameWalnut`,
-  `EmeraldFelt`, `OakPoint`, `CheckerLight`, …) are 3D material slot names for
-  the user-approved textures. The historical `MANIFEST.tsv` `SEMANTIC_NAME`
-  column remains `TODO`; nothing was renamed in the original asset pipeline.
-- **Local bot:** optional, casual, not the planned AI. See `docs/3d-assets.md`
-  or the UI code for the label.
-- **Hardware/GPU decision:** detection and quality tiers are defined in
-  `docs/tables-profiles-hardware.md` §1 and implemented in
-  `app/src/platform/hardware.ts` + `app/src/three/`. The game renders with
-  WebGL2 and requests a high-performance context (the browser's GPU path); it
-  does not use WebGPU and cannot force a GPU where the browser only offers
-  software WebGL. The hardware branch was unit-tested and spoof-exercised with
-  an NVIDIA RTX string; **real-GPU performance is unmeasured here** (no usable
-  GPU driver). Hardware quality = DPR 2 / 2048 shadows on wide stages and DPR
-  1.5 / 1024 shadows on compact/touch stages, animated pulse, orbit inertia;
-  software = DPR 1.25/1.5, 1024 shadows, static pulse, no inertia, on-demand
-  rendering.
-- **Profiles/opponents:** local identities only — no accounts, online stats, ELO
-  or network. Local leaderboard records are the only stats and live in
-  `tabula.results.v1`. Defaults preserve the Stitch personas (Elena V. active,
-  Marcus K. second player, Computer opponent). Names are captured into a table at
-  start; renames apply to future tables/header and to current leaderboard rows,
-  not to existing tables or the captured names in Recent results. Limits: 8
-  profiles, 8 opponents, 8 tables (implementation limits, surfaced in the UI).
-- **Tables/termination:** every started match is a table in `tabula.tables.v1`;
-  Terminate from the Lobby list deletes that table's saved match/game progress
-  after a confirmation and closes the live session if it was active. It does not
-  add an in-table destructive action. `#/table` with no live session opens the
-  active/most-recent saved table or starts fresh; `?seed=` starts a fresh
-  deterministic table. The old `tabula.save.v1` is migrated once into a table.
-- **Results/leaderboard decisions:** the ledger is separate from the 8-table store
-  and survives termination/reload. One record per completed non-fixture game,
-  keyed by `tableId:gameKey`; `gameKey = seedBase-(seedCursor−1)` changes on Next
-  game/New match and is stable across undo/redo. Game-over ensures the record,
-  leaving game-over (undo) removes that game's record, replaying re-adds the same
-  id; existing `at` is preserved. Rows only for current identities with ≥1 game;
-  leaderboards use current names, bots are from the bot's perspective, Guest and
-  deleted identities are not ranked, matches/matches won come from match-over
-  records, and the latest 12 non-fixture results are shown. A pre-Phase-1
-  game-over table is counted when reopened/reconciled; earlier games in a
-  match that was already partly completed cannot be reconstructed from a single
-  snapshot. No online ranking/ELO is claimed.
-- **Data ownership decisions:** backup = pretty JSON (`tabula-backup`, version 1)
-  with profiles/opponents, tables, results and settings; export is a local file
-  download; import validates the envelope and all four stores with the boot
-  sanitizers, confirms with app/file/counts, replaces all local data + settings,
-  clears the legacy save and reloads at `#/settings`; invalid files change
-  nothing. Clear-all confirms strongly, removes profiles/tables/results/settings
-  and the legacy save, and reloads to defaults. The backup is unencrypted plain
-  JSON containing names/results — the UI and README say so. Import/clear reload
-  specifically so a live controller cannot autosave over restored/cleared data.
-- **Rules/About decisions:** Rules is an in-app summary faithful to
-  `docs/rules.md` (before-roll doubles, 64-cube labelled house variant, no
-  Crawford, gammon/backgammon definitions, opening roll, bar entry `25−d`); the
-  spec remains authoritative. About reports only verified facts: 0.1.0 version
-  from `package.json` via a Vite `define`, real-GPU performance unverified, casual
-  bot, source-texture provenance unresolved (no licence invented), MIT app code
-  with the LICENSE copyright holder still TODO, and no external URLs.
-  Leaderboards/Rules/About use a footer (About/Rules are not top-nav items); the
-  five-item top nav wraps on phones without horizontal overflow.
-- **Phase 1 scope boundary:** animated how-to-play tutorial, daily challenges,
-  achievements, bonuses/power-ups (separate variant, not classic), stronger AI,
-  offline PWA and Play Store/AAB distribution remain deferred (Linux and arm64
-  Android native shells are built; see Native Linux shell and Android release).
-  The in-app Rules reference and About page are not a substitute for the planned
-  tutorial.
-- **Kinds of evidence:** see the final task report for screenshots, console
-  audit output, glTF validation and E2E scripts. Visual quality and hardware
-  claims are based on artifacts inspected/measured during the build; real-GPU
-  FPS and physical-GPU hardware-path verification were not possible in this
-  environment. The `?fixture=` URLs remain labelled QA seams.
+## License
+
+MIT — see [LICENSE](LICENSE). Copyright (c) 2026 ChipCreates. See
+[CONTRIBUTORS.md](CONTRIBUTORS.md).
+
+Third-party crate licences are recorded in their metadata and `Cargo.lock`. The
+app icon and README artwork were supplied by the project owner.

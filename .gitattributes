@@ -1,0 +1,30 @@
+# Normalize text files to LF in the repository and checkouts.
+* text=auto eol=lf
+
+# Windows batch files keep CRLF.
+*.bat text eol=crlf
+
+# Binary assets and build artefacts.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.gif binary
+*.ico binary
+*.icns binary
+*.wasm binary
+*.hdr binary
+*.glb binary
+*.gltf binary
+*.blend binary
+*.jar binary
+*.apk binary
+*.aab binary
+*.jks binary
+*.keystore binary
+*.p12 binary
+*.pfx binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary

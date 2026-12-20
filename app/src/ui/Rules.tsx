@@ -20,7 +20,7 @@ const TOC: { id: string; label: string }[] = [
 ];
 
 /**
- * #/rules — in-app rules reference, faithful to docs/rules.md. Static text +
+ * #/rules — in-app rules reference, faithful to the engine rule specification. Static text +
  * a numbered board diagram; no 3D and no interaction.
  */
 export function Rules({ activeProfileName }: RulesProps) {
@@ -38,8 +38,7 @@ export function Rules({ activeProfileName }: RulesProps) {
             <h1 className="page-title">Rules &amp; how to play</h1>
             <p className="page-lede">
               Backgammon as this table plays it. These notes follow the rule specification the engine is tested
-              against (<code>docs/rules.md</code>); where this table deliberately differs from tournament play, it is
-              called out.
+              against; where this table deliberately differs from tournament play, it is called out.
             </p>
             <nav className="rules-toc" aria-label="Rule sections">
               {TOC.map((item) => (
@@ -310,8 +309,8 @@ export function Rules({ activeProfileName }: RulesProps) {
                   reloading and export/import.
                 </li>
                 <li>
-                  <strong>Spec.</strong> The full pinned rule specification lives in <code>docs/rules.md</code>; the
-                  engine is tested against a case corpus for every rule above.
+                  <strong>Spec.</strong> The engine is tested against a case corpus for every rule above; the corpus is
+                  the authoritative rule contract.
                 </li>
               </ul>
               <div className="rule-links">

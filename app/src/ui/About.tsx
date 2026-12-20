@@ -213,12 +213,11 @@ export function About({ activeProfileName }: AboutProps) {
                   bundled or redistributed with the app.
                 </li>
                 <li>
-                  <strong>App code</strong> — MIT, per the repository LICENSE file. The copyright holder is still marked
-                  TODO in that file; no name is invented here.
+                  <strong>App code</strong> — MIT, per the repository LICENSE file. Copyright © 2026 ChipCreates.
                 </li>
                 <li>
-                  <strong>Source textures</strong> — user-supplied. Provenance is tracked in <code>docs/PROVENANCE.md</code>;
-                  some provenance fields are still UNKNOWN/TODO, so no licence is claimed for them beyond that record.
+                  <strong>Source textures</strong> — supplied for this table. Some provenance fields are unknown, so no
+                  licence is claimed for them beyond that record.
                 </li>
               </ul>
             </section>

@@ -1,7 +1,6 @@
 set shell := ["bash", "-eu", "-c"]
 
-# Every recipe mirrors a CI step exactly (.rules section 12).
-# The human and the agent must run identical commands.
+# Build and verification recipes mirror the CI steps.
 
 default: check
 
@@ -83,12 +82,7 @@ webgl-install:
 webgl-smoke *args:
 	cd app && npm run webgl-smoke {{args}}
 
-## --- Assets (Task B) ---------------------------------------------------------
-
-## Full normalization pipeline: move originals to raw/, analyze, src masters,
-## WebP build, review crops, manifest, budget assert. Local-only (needs raw/).
-assets:
-	python3 tools/assets/pipeline.py
+## --- Assets -----------------------------------------------------------------
 
 ## Verify committed build/ hashes + manifest + 3 MB budget (CI-checkable).
 assets-check:
