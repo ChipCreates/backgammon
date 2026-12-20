@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createSqliteStorage, type SqliteBackend } from '../src/platform/tauriBridge';
+import {
+  createSqliteStorage,
+  installCloseFlush,
+  type CloseableWindow,
+  type SqliteBackend,
+} from '../src/platform/tauriBridge';
 
 class FakeBackend implements SqliteBackend {
   rows = new Map<string, string>();
@@ -46,6 +51,30 @@ function fakeLocalStorage(initial: Record<string, string>): Storage {
       data.set(key, value);
     },
   };
+}
+
+class FakeWindow implements CloseableWindow {
+  handlers: Array<(event: { preventDefault(): void }) => void | Promise<void>> = [];
+  destroyed = false;
+
+  async onCloseRequested(
+    handler: (event: { preventDefault(): void }) => void | Promise<void>,
+  ): Promise<unknown> {
+    this.handlers.push(handler);
+    return () => undefined;
+  }
+
+  async destroy(): Promise<void> {
+    this.destroyed = true;
+  }
+
+  async requestClose(): Promise<{ preventDefault: ReturnType<typeof vi.fn> }> {
+    const event = { preventDefault: vi.fn() };
+    for (const handler of this.handlers) {
+      await handler(event);
+    }
+    return event;
+  }
 }
 
 afterEach(() => {
@@ -143,5 +172,24 @@ describe('SQLite StorageAdapter', () => {
 
     expect(storage.get('tabula.settings.v1')).toBe('{"sound":true}');
     expect(localStorage.getItem('tabula.settings.v1')).toBe('{"sound":false}');
+  });
+});
+
+describe('close-time flush', () => {
+  it('waits for queued writes, prevents the native close, then destroys the window', async () => {
+    const backend = new FakeBackend();
+    const storage = await createSqliteStorage(backend);
+    const window = new FakeWindow();
+    await installCloseFlush(storage, window);
+    expect(window.handlers).toHaveLength(1);
+
+    storage.set('tabula.settings.v1', '{"sound":true}');
+    const closing = window.requestClose();
+    expect(window.destroyed).toBe(false);
+    const event = await closing;
+
+    expect(event.preventDefault).toHaveBeenCalledTimes(1);
+    expect(backend.rows.get('tabula.settings.v1')).toBe('{"sound":true}');
+    expect(window.destroyed).toBe(true);
   });
 });

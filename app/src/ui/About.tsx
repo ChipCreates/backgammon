@@ -95,7 +95,7 @@ export function About({ activeProfileName }: AboutProps) {
                 What’s local
               </h2>
               <p className="about-text">
-                Names and results live on this device. The storage keys use the <code>tabula.*</code> prefix:
+                Names and results live on this device. Local stores are addressed by the <code>tabula.*</code> keys (browser localStorage on the web; normalized SQLite tables in the desktop app):
               </p>
               <dl className="about-keys">
                 {STORE_KEYS.map((entry) => (

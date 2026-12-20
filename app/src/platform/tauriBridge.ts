@@ -4,6 +4,7 @@
  * this path at runtime and keep using localStorage.
  */
 import { invoke } from '@tauri-apps/api/core';
+import { getCurrentWindow } from '@tauri-apps/api/window';
 import {
   createWebBridge,
   STORAGE_ERROR_EVENT,
@@ -16,6 +17,12 @@ export interface SqliteBackend {
   snapshot(): Promise<Record<string, string>>;
   set(key: string, value: string): Promise<void>;
   remove(key: string): Promise<void>;
+}
+
+/** The subset of a Tauri window needed to flush before closing. */
+export interface CloseableWindow {
+  onCloseRequested(handler: (event: { preventDefault(): void }) => void | Promise<void>): Promise<unknown>;
+  destroy(): Promise<void>;
 }
 
 export interface SqliteStorageOptions {
@@ -133,6 +140,25 @@ function tauriBackend(): SqliteBackend {
   };
 }
 
+/**
+ * Intercept the native window close, wait for every queued SQLite write to
+ * finish, then destroy the window. Without this, closing immediately after a
+ * move could drop the last write that was still in flight.
+ */
+export async function installCloseFlush(
+  storage: Pick<StorageAdapter, 'flush'>,
+  window: CloseableWindow,
+): Promise<void> {
+  await window.onCloseRequested(async (event) => {
+    event.preventDefault();
+    try {
+      await storage.flush?.();
+    } finally {
+      await window.destroy();
+    }
+  });
+}
+
 function reportWriteError(error: unknown): void {
   if (typeof window === 'undefined') {
     return;
@@ -148,5 +174,6 @@ export async function createTauriBridge(): Promise<PlatformBridge> {
     importWebviewLocalStorage: true,
     onWriteError: reportWriteError,
   });
+  await installCloseFlush(storage, getCurrentWindow());
   return { ...web, storage };
 }
