@@ -61,6 +61,11 @@ web-build:
 shell-build: web-build
 	cargo build -p bg-tauri
 
+## Native release bundles for this Linux host (deb, rpm, AppImage, pacman).
+## Rebuilds wasm + frontend because Tauri embeds frontendDist at compile time.
+shell-bundle: wasm web-build
+	cd app && npm run tauri build
+
 ## --- Visual regression --------------------------------------------------------
 
 webgl-install:

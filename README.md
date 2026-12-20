@@ -233,6 +233,32 @@ which lists every legal next move as a keyboard/screen-reader-friendly button.
 Roll dice in the action bar; undo uses exact engine snapshots; settings and
 in-progress games persist locally.
 
+## Native Linux shell (Tauri 2)
+
+The Tauri 2 wrapper in `app/src-tauri` embeds the production web build
+(`app/dist`) in a native WebKitGTK window. The wrapper is currently thin: it
+exposes the PRNG parity command; game logic and storage still run in
+wasm/`localStorage`.
+
+```bash
+just shell-bundle
+```
+
+This rebuilds wasm and the frontend, then runs `npm run tauri build`.
+Prerequisites are Rust 1.99.1 (`rust-toolchain.toml`), Node 24, `wasm-pack`,
+and the Tauri Linux system libraries (WebKitGTK 4.1, libsoup 3, GTK 3,
+librsvg, patchelf). A verified x86_64 build produced:
+
+- `target/release/bg-tauri`
+- `target/release/bundle/deb/Tabula_0.1.0_amd64.deb`
+- `target/release/bundle/rpm/Tabula-0.1.0-1.x86_64.rpm`
+- `target/release/bundle/appimage/Tabula_0.1.0_amd64.AppImage`
+- `target/release/bundle/pacman/Tabula_0.1.0_x86_64.tar.gz`
+
+The binary and AppImage were smoke-launched on a local display. CI still
+builds only the debug shell (`cargo build -p bg-tauri`); release bundles are
+local for now. Android packaging and native SQLite storage are separate tasks.
+
 ## Match features
 
 - Opening roll (ties are re-rolled by `bg-core`), turn rolls, doubles, bar
@@ -548,9 +574,10 @@ docs/                   rules, architecture, ADRs, 3D art direction/pipeline
   Leaderboards/Rules/About use a footer (About/Rules are not top-nav items); the
   five-item top nav wraps on phones without horizontal overflow.
 - **Phase 1 scope boundary:** animated how-to-play tutorial, daily challenges,
-  achievements, bonuses/power-ups (separate variant, not classic), stronger AI
-  and offline PWA/Tauri packaging remain deferred. The in-app Rules reference and
-  About page are not a substitute for the planned tutorial.
+  achievements, bonuses/power-ups (separate variant, not classic), stronger AI,
+  offline PWA and Android packaging remain deferred (the Linux native shell is
+  built; see Native Linux shell). The in-app Rules reference and About page are
+  not a substitute for the planned tutorial.
 - **Kinds of evidence:** see the final task report for screenshots, console
   audit output, glTF validation and E2E scripts. Visual quality and hardware
   claims are based on artifacts inspected/measured during the build; real-GPU
