@@ -827,7 +827,7 @@ export class TableScene {
     key.position.set(-7.0, 13.0, 9.5);
     key.target.position.set(0.3, 0.15, -0.2);
     key.castShadow = true;
-    const shadowSize = shadowMapSize(this.quality);
+    const shadowSize = shadowMapSize(this.quality, this.usesCompactQuality());
     key.shadow.mapSize.set(shadowSize, shadowSize);
     key.shadow.camera.left = -11.5;
     key.shadow.camera.right = 11.5;
@@ -1554,13 +1554,19 @@ export class TableScene {
     }
   }
 
+  /** Phones/tablets (coarse pointer) and narrow stages use the compact tier. */
+  private usesCompactQuality(): boolean {
+    const coarse =
+      typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+    return coarse || (this.container.clientWidth || 0) < 720;
+  }
+
   private updateSize(): void {
     const width = Math.max(1, Math.round(this.container.clientWidth || 1));
     const height = Math.max(1, Math.round(this.container.clientHeight || 1));
-    const coarse =
-      typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
-    // Hardware: DPR cap 2. Software: 1.5 on narrow/coarse stages, 1.25 wide.
-    const cap = pixelRatioCap(this.quality, coarse || width < 720);
+    // Wide hardware: DPR cap 2; compact/coarse hardware: 1.5. Software:
+    // 1.5 narrow/coarse, 1.25 wide. See hardware.ts.
+    const cap = pixelRatioCap(this.quality, this.usesCompactQuality());
     const dpr = Math.min(window.devicePixelRatio || 1, cap);
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(width, height, false);
@@ -1595,11 +1601,12 @@ export class TableScene {
   /**
    * Frame loop. Rendering is on demand: frames are only drawn when the camera
    * moved (orbit damping / preset animation), an animation is running, a
-   * highlight pulse is due, or state changed. The shadow map (2048 hardware /
-   * 1024 software) is cached (`shadowMap.autoUpdate = false`) and refreshed
-   * only when pieces move. Software WebGL (detected via hardware.ts and
-   * re-checked against the real context) gets static highlights, no orbit
-   * inertia and a reduced pixel ratio, so an idle table costs no frames at all.
+   * highlight pulse is due, or state changed. The shadow map (2048 wide
+   * hardware / 1024 compact or software) is cached (`shadowMap.autoUpdate =
+   * false`) and refreshed only when pieces move. Compact/coarse stages and
+   * software WebGL use a lower pixel ratio so phones/tablets spend less time
+   * shading each frame; software also gets static highlights and no orbit
+   * inertia. An idle table costs no frames at all.
    */
   private readonly tick = (now: number): void => {
     if (this.disposed) return;

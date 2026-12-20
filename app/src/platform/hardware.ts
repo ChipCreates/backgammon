@@ -362,17 +362,26 @@ export function hardwareQuality(profile: Pick<HardwareProfile, 'class'>): Hardwa
 }
 
 /**
- * Device-pixel-ratio cap by quality mode: hardware 2; software 1.5 on
- * narrow/coarse (phone) stages and 1.25 on wide stages.
+ * Device-pixel-ratio cap by quality mode. Wide hardware stages use 2; compact
+ * or coarse-pointer stages (phones/tablets) use 1.5 so the mobile GPU is not
+ * asked to shade a desktop-sized frame buffer. Software: 1.5 narrow/coarse,
+ * 1.25 wide.
  */
 export function pixelRatioCap(quality: HardwareQuality, narrowOrCoarse: boolean): number {
   if (quality === 'software') return narrowOrCoarse ? 1.5 : 1.25;
+  if (quality === 'hardware' && narrowOrCoarse) return 1.5;
   return 2;
 }
 
-/** Shadow-map edge length by quality mode: 2048 hardware, 1024 software. */
-export function shadowMapSize(quality: HardwareQuality): number {
-  return quality === 'software' ? 1024 : 2048;
+/**
+ * Shadow-map edge length: 2048 for wide hardware stages, 1024 on compact/coarse
+ * stages and software fallback. The mobile reduction is independent of the
+ * GPU tier because phone/tablet GPUs are bandwidth- and thermally-limited.
+ */
+export function shadowMapSize(quality: HardwareQuality, narrowOrCoarse = false): number {
+  if (quality === 'software') return 1024;
+  if (quality === 'hardware' && narrowOrCoarse) return 1024;
+  return 2048;
 }
 
 /**

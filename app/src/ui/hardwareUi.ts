@@ -47,7 +47,7 @@ export function hardwareCopy(profile: HardwareProfile): HardwareCopy {
       renderer,
       vendor,
       explanation:
-        'Using the GPU via WebGL2 with a high-performance preference and full scene quality (shadows, highlights, orbit inertia).',
+        'Using the GPU via WebGL2 with a high-performance preference, full effects and orbit inertia. Compact/touch screens automatically lower the render scale and shadow-map size to keep frame times down.',
       badge: `GPU · ${shorten(identity, 44)}`,
       sceneAvailable: true,
     };

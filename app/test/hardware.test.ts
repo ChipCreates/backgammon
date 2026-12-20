@@ -541,16 +541,17 @@ describe('quality helpers', () => {
     expect(hardwareQuality({ class: 'unknown' })).toBe('hardware');
   });
 
-  it('caps DPR at 2 on hardware, 1.5/1.25 on software', () => {
+  it('caps DPR at 2 wide, 1.5 compact hardware, and 1.5/1.25 on software', () => {
     expect(pixelRatioCap('hardware', false)).toBe(2);
-    expect(pixelRatioCap('hardware', true)).toBe(2);
+    expect(pixelRatioCap('hardware', true)).toBe(1.5);
     expect(pixelRatioCap('software', true)).toBe(1.5);
     expect(pixelRatioCap('software', false)).toBe(1.25);
     expect(pixelRatioCap('unavailable', false)).toBe(2);
   });
 
-  it('uses a 2048 shadow map on hardware and 1024 on software', () => {
+  it('uses 2048 wide / 1024 compact hardware shadows, and 1024 on software', () => {
     expect(shadowMapSize('hardware')).toBe(2048);
+    expect(shadowMapSize('hardware', true)).toBe(1024);
     expect(shadowMapSize('software')).toBe(1024);
     expect(shadowMapSize('unavailable')).toBe(2048);
   });
