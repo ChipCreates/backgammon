@@ -5558,3 +5558,133 @@ kbd {
   letter-spacing: 0.4px;
   text-transform: uppercase;
 }
+
+/* --- First-run tutorial ------------------------------------------------ */
+.tutorial-backdrop {
+  z-index: 90;
+}
+
+.tutorial-dialog {
+  width: min(560px, 100%);
+  padding: 24px 24px 18px;
+  text-align: left;
+  border-radius: 22px;
+  border-color: rgba(141, 214, 165, 0.28);
+  background: linear-gradient(180deg, #242b25 0%, #151a16 100%);
+  box-shadow:
+    0 40px 80px -30px rgba(0, 0, 0, 0.95),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  animation: popIn 200ms var(--ease-out);
+}
+
+.tutorial-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.tutorial-eyebrow {
+  margin: 0 0 4px;
+  font-size: 10px;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  color: var(--primary);
+}
+
+.tutorial-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 24px;
+  line-height: 1.15;
+  color: var(--on-surface);
+}
+
+.tutorial-close {
+  flex: none;
+}
+
+.tutorial-step {
+  min-height: 150px;
+  margin: 14px 0 8px;
+  animation: tutorialStepIn 260ms var(--ease-out);
+}
+
+.tutorial-body {
+  margin: 0 0 14px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--on-surface-variant);
+}
+
+.tutorial-drill {
+  display: inline-flex;
+}
+
+@keyframes tutorialStepIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.tutorial-progress {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 16px;
+}
+
+.tutorial-dot {
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--outline-variant);
+  cursor: pointer;
+}
+
+.tutorial-dot.is-active {
+  width: 22px;
+  border-radius: 999px;
+  background: var(--primary);
+}
+
+.tutorial-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tutorial-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (max-width: 560px) {
+  .tutorial-dialog {
+    padding: 20px 16px 16px;
+  }
+
+  .tutorial-title {
+    font-size: 21px;
+  }
+
+  .tutorial-step {
+    min-height: 170px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tutorial-dialog,
+  .tutorial-step {
+    animation: none;
+  }
+}

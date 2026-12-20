@@ -13,6 +13,10 @@ import type { Position } from './types';
  *                      white's home), 0 off. Any roll is a backgammon (3 pts).
  * - bar-entry:         white has one checker on the bar and 14 in its home
  *                      board; black has 15 on 12. White must enter first.
+ * - tutorial-move:     the standard starting position as a fixture; used by
+ *                      the first-run tutorial's moving drill.
+ * - tutorial-hit:      white can hit one of six black blots on 6–11 from
+ *                      point 12; used by the tutorial's hitting drill.
  */
 
 export interface FixtureDef {
@@ -64,6 +68,18 @@ const FIXTURE_LIST: FixtureDef[] = [
     label: 'Bar entry',
     description: 'White has one checker on the bar and 14 in its home board; black has 15 on 12. White must enter first.',
     position: build({ 1: 5, 2: 5, 3: 4 }, { 12: 15 }, { whiteBar: 1 }),
+  },
+  {
+    id: 'tutorial-move',
+    label: 'Tutorial · moving',
+    description: 'The standard starting position, used by the first-run tutorial to practise rolling and moving a checker.',
+    position: build({ 24: 2, 13: 5, 8: 3, 6: 5 }, { 1: 2, 12: 5, 17: 3, 19: 5 }),
+  },
+  {
+    id: 'tutorial-hit',
+    label: 'Tutorial · hitting',
+    description: 'White has a checker on 12 and can hit one of six black blots on 6–11; used by the first-run tutorial.',
+    position: build({ 12: 1 }, { 6: 1, 7: 1, 8: 1, 9: 1, 10: 1, 11: 1, 24: 9 }, { whiteOff: 14 }),
   },
 ];
 

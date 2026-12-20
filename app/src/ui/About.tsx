@@ -182,6 +182,11 @@ export function About({ activeProfileName }: AboutProps) {
                   bounded to a short search.
                 </li>
                 <li>
+                  <strong>First-run tour:</strong> first launch opens a skippable six-step tutorial covering the opening
+                  roll, moving, hitting, the bar, bearing off and the cube; the Lobby’s Tutorial button reopens it.
+                  Practice drills use labelled fixture positions and never affect leaderboards.
+                </li>
+                <li>
                   <strong>Motion &amp; sound:</strong> checker slides, hit/bar-entry arcs, dice and camera moves can be
                   snapped via Settings → Reduce motion or the system reduced-motion preference. Sound is synthesized
                   locally with Web Audio after the first gesture; no audio files or network requests are used.

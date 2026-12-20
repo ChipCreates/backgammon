@@ -445,7 +445,7 @@ describe('hash route + query parsing', () => {
 
 describe('QA fixtures (documented ?fixture= seam)', () => {
   it('exposes only known fixture ids', () => {
-    expect(FIXTURE_IDS).toEqual(['endgame-single', 'endgame-backgammon', 'bar-entry']);
+    expect(FIXTURE_IDS).toEqual(['endgame-single', 'endgame-backgammon', 'bar-entry', 'tutorial-move', 'tutorial-hit']);
     expect(parseFixture('endgame-single')).toBe('endgame-single');
     expect(parseFixture('nope')).toBeNull();
     expect(parseFixture(null)).toBeNull();

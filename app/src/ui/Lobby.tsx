@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { getFixture } from '../game/fixtures';
 import { GUEST_NAME } from '../game/names';
 import {
@@ -27,6 +27,7 @@ import { Icon } from './Icon';
 import { SiteFooter } from './SiteFooter';
 import { SiteHeader } from './SiteHeader';
 import { Toggle } from './Toggle';
+import { TutorialDialog, markTutorialSeen, shouldAutoOpenTutorial } from './Tutorial';
 import { scheduleBoardScenePrefetch } from './table/sceneLoader';
 
 interface LobbyProps {
@@ -98,6 +99,12 @@ export function Lobby({
   });
   const [pendingTerminate, setPendingTerminate] = useState<TableRecord | null>(null);
   const [heroFailed, setHeroFailed] = useState(false);
+  const [tutorialOpen, setTutorialOpen] = useState(() => shouldAutoOpenTutorial());
+
+  const closeTutorial = useCallback(() => {
+    markTutorialSeen();
+    setTutorialOpen(false);
+  }, []);
 
   const showHeroImage = heroImage !== null && !heroFailed;
   const fixture = getFixture(query.fixture);
@@ -377,6 +384,15 @@ export function Lobby({
                     <Icon name="sliders" size={18} />
                     Table settings
                   </a>
+                  <button
+                    type="button"
+                    className="btn btn--ghost btn--lg"
+                    data-testid="tutorial-open"
+                    onClick={() => setTutorialOpen(true)}
+                  >
+                    <Icon name="info" size={18} />
+                    Tutorial
+                  </button>
                 </div>
               </div>
 
@@ -609,6 +625,8 @@ export function Lobby({
         </main>
         <SiteFooter />
       </div>
+
+      {tutorialOpen && <TutorialDialog onClose={closeTutorial} />}
 
       {pendingTerminate !== null && (
         <ConfirmDialog

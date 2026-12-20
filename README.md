@@ -31,6 +31,10 @@ These were captured in headless Chromium without a GPU, so the app reported its 
 
 ## How to play
 
+### First-run tour
+
+On first launch Tabula opens a skippable, six-step tour covering the opening roll, moving a checker, hitting a blot, entering from the bar, bearing off and offering the doubling cube. Each step can open a practice table; the move, hit, bar, bear-off and cube drills use labelled fixture positions created through the engine’s `create_game_from_position` path. The **Tutorial** button in the Lobby reopens the tour at any time.
+
 ### Starting a match
 
 1. Open the **Lobby** and choose your opponent: another local player (or Guest), or a computer opponent.

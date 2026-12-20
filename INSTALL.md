@@ -152,7 +152,7 @@ The 3D scene renders on demand; checker slides, dice/cube and camera moves respe
 Testing aids:
 
 - `?seed=20261219&match=7#/table` starts a deterministic match. The seed is a decimal `u64`, and game N is seeded as `splitmix64(base, N)`.
-- `?fixture=endgame-single`, `endgame-backgammon` or `bar-entry` start from a legal near-end position. Fixtures are labelled in the UI, and they never count toward leaderboards.
+- `?fixture=endgame-single`, `endgame-backgammon`, `bar-entry`, `tutorial-move` or `tutorial-hit` start from a legal fixture position. Fixtures are labelled in the UI, and they never count toward leaderboards. The first launch opens a skippable tutorial; the Lobby **Tutorial** button reopens it.
 - `?mode=computer` picks the local computer (Easy; choose Medium or Hard in the Lobby).
 
 ### Repository map

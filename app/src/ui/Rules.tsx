@@ -305,6 +305,10 @@ export function Rules({ activeProfileName }: RulesProps) {
                   Everything stays in this browser.
                 </li>
                 <li>
+                  <strong>Tutorial.</strong> A skippable six-step tour opens on first launch and can be reopened from the
+                  Lobby. Its practice drills use labelled fixture positions; they never count toward leaderboards.
+                </li>
+                <li>
                   <strong>Motion &amp; sound.</strong> Checker slides, hit/bar-entry arcs, dice and camera moves respect
                   Settings → Reduce motion and the system reduced-motion preference. Sounds are synthesized locally
                   with Web Audio after the first gesture.
