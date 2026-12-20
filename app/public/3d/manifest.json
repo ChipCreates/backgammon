@@ -2,21 +2,21 @@
   "version": 1,
   "asset": "tabula-board",
   "generatedBy": "tools/blender/build_board.py",
-  "generatedAt": "2026-12-19T22:01:10Z",
+  "generatedAt": "2026-12-20T11:27:59Z",
   "units": "glTF world units (board is 14.0 wide); 1 unit ~ 1 dm, board sits on y=0",
   "coordinateSystem": "glTF/Three.js right-handed, +Y up. Long axis X. Bottom row (points 1-12) at +Z (toward camera), top row (points 13-24) at -Z (far).",
   "files": {
     "board": "board.glb",
     "pieces": "pieces.glb",
     "ao": "board_ao.webp",
-    "lightmap": "board_light.hdr",
+    "lightmap": "board_light.webp",
     "preview": "preview_table.webp",
     "texturesDir": "textures/",
     "sizes": {
       "board.glb": 362580,
       "board_ao.webp": 579536,
-      "board_light.hdr": 4194394,
-      "manifest.json": 18126,
+      "board_light.webp": 196196,
+      "manifest.json": 18796,
       "pieces.glb": 323280,
       "preview_table.webp": 194330
     }
@@ -543,35 +543,35 @@
     "dir": "textures/",
     "files": {
       "brass_albedo.webp": 44734,
-      "brass_normal.webp": 281092,
+      "brass_normal.webp": 52020,
       "brass_roughness.webp": 47264,
       "checker_dark_albedo.webp": 66280,
-      "checker_dark_normal.webp": 622554,
+      "checker_dark_normal.webp": 156714,
       "checker_dark_roughness.webp": 116710,
       "checker_light_albedo.webp": 119392,
-      "checker_light_normal.webp": 577134,
+      "checker_light_normal.webp": 138628,
       "checker_light_roughness.webp": 142508,
       "cube_faces_albedo.webp": 108028,
       "cube_faces_orm.webp": 85128,
       "die_ivory_albedo.webp": 149610,
-      "die_ivory_normal.webp": 426530,
+      "die_ivory_normal.webp": 92006,
       "die_ivory_roughness.webp": 78712,
       "felt_albedo.webp": 156276,
-      "felt_normal.webp": 725336,
+      "felt_normal.webp": 202064,
       "felt_roughness.webp": 177634,
-      "linen_albedo.webp": 1407806,
+      "linen_albedo.webp": 309014,
       "oak_albedo.webp": 201346,
-      "oak_normal.webp": 661446,
+      "oak_normal.webp": 157268,
       "oak_roughness.webp": 230942,
       "walnut_albedo.webp": 197104,
       "walnut_dark_albedo.webp": 138572,
-      "walnut_dark_normal.webp": 654230,
+      "walnut_dark_normal.webp": 156562,
       "walnut_dark_roughness.webp": 194588,
-      "walnut_normal.webp": 586334,
+      "walnut_normal.webp": 140724,
       "walnut_roughness.webp": 223746
     },
-    "totalBytes": 8421036,
-    "note": "albedo maps are the user's approved assets/build WebP files (byte copies, renamed); normals/roughness are derived procedurally from their luminance; brass, cube numeral atlas and pips are procedural. GLBs are texture-free: apply manifest.materials by slot name."
+    "totalBytes": 3883574,
+    "note": "albedo maps are the user's approved assets/build WebP files (byte copies, renamed); textures/linen_albedo.webp is resized to 1024x1024 q90 WebP for the runtime; normals are 512x512 q90 WebP; roughness maps are lossless WebP; brass, cube numeral atlas and pips are procedural. GLBs are texture-free: apply manifest.materials by slot name."
   },
   "bakes": {
     "ao": {
@@ -588,16 +588,17 @@
       "recommendedAoMapIntensity": 0.85
     },
     "light": {
-      "file": "board_light.hdr",
+      "file": "board_light.webp",
       "uvChannel": 1,
       "uvAttribute": "uv1",
       "resolution": 1024,
-      "colorSpace": "linear (Three.js LinearSRGBColorSpace / RGBAFormat half float)",
+      "colorSpace": "sRGB-encoded WebP (linear light x 0.5; decoded by the loader as sRGB)",
+      "encoding": "srgb-webp-half-range",
       "flipY": false,
-      "method": "Cycles diffuse bake (direct+indirect, colour off), studio rig, UV_Lightmap",
+      "method": "Cycles diffuse bake (direct+indirect, colour off), studio rig, UV_Lightmap; linear RGBE converted to sRGB-encoded WebP at half scale",
       "applyTo": "board meshes only",
-      "recommendedLightMapIntensity": 0.25,
-      "note": "optional: real-time key light is expected to do most of the work; tune intensity or skip if it fights the live lighting"
+      "recommendedLightMapIntensity": 0.5,
+      "note": "the old board_light.hdr was 4.1 MB; this WebP is ~196 KB at the same 1024 resolution. The loader sets lightMapIntensity to 0.5 to compensate for the 0.5 encoding scale"
     }
   },
   "provenance": {
@@ -610,7 +611,7 @@
   "usage": {
     "materials": "GLBs are texture-free. Apply manifest.materials by material slot name. For each entry: albedo (sRGB map or null), normal (linear map or null), roughness (linear map or null), roughnessFactor (scalar, or multiplier when a map is present), metalness, normalScale, clearcoat/clearcoatRoughness, sheen*, envMapIntensity, color (hex tint; used when albedo is null, and as a warm grade on CheckerLight/DieIvory). CubeFace also has an optional orm map (G=roughness, B=metalness).",
     "ao": "board_ao.webp -> aoMap on every board material that has TEXCOORD_1; channel=1, flipY=false, NoColorSpace, aoMapIntensity ~0.85. Do not apply to pieces.glb (they have no uv1).",
-    "lightmap": "board_light.hdr -> optional lightMap on board materials; channel=1, flipY=false, LinearSRGBColorSpace/no color space transform (data), intensity ~0.2-0.35 or skip; tune against the real-time rig. Pieces are not in the lightmap.",
+    "lightmap": "board_light.webp -> optional lightMap on board materials; channel=1, flipY=false, sRGB WebP (linear light x 0.5), intensity ~0.5 or skip; tune against the real-time rig. Pieces are not in the lightmap.",
     "checkers": "Place Checker_Light/Checker_Dark at y=stack.baseY on points, y=stack.barBaseY on the bar; stack along Z from |z|=firstCenterZAbs with spacing 0.755 (top row: -Z, bottom row: +Z).",
     "die": "Rotate so die.faceNormals[value] maps to +Y; geometry is centred at the origin, size 0.46.",
     "cube": "Rotate so cube.faceNormals[value] maps to +Y (value 1 -> '64'; 64 is already +Y at rest). Geometry centred at the origin, size 0.56.",
@@ -635,5 +636,6 @@
   "timing": {
     "buildSeconds": 6.5
   },
-  "buildSecondsTotal": 208.2
+  "buildSecondsTotal": 208.2,
+  "postprocessed": "A2 asset-size pass: lightmap RGBE -> sRGB WebP (0.5 scale), normals lossless -> q90 WebP, linen 1984x2030 -> 1024x1024 q90 WebP. Original sources remain local-only."
 }

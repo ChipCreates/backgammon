@@ -6,7 +6,7 @@
  * NOT derive normals at runtime. GLBs are texture-free, so the renderer must
  * bind the library by semantic material slot name (docs §4).
  *
- * Baked maps: AO (linear, UV1) and the optional HDR lightmap are applied only
+ * Baked maps: AO (linear, UV1) and the optional lightmap are applied only
  * to board GLB meshes that actually carry `uv1`, via per-mesh material clones.
  */
 
@@ -231,7 +231,30 @@ export class MaterialLibrary {
     return promise;
   }
 
-  private async loadHdr(path: string): Promise<THREE.Texture | null> {
+  private async loadLightmap(path: string): Promise<THREE.Texture | null> {
+    // Public builds ship the lightmap as a scaled sRGB WebP (linear light
+    // x 0.5, decoded by the GPU's sRGB texture path; the manifest doubles the
+    // intensity). Keep the HDR path for older local asset drops.
+    if (path.toLowerCase().endsWith('.webp')) {
+      const tex = await this.loadTexture(path, {
+        colorSpace: THREE.SRGBColorSpace,
+        wrap: 'clamp',
+        anisotropy: 1,
+      });
+      if (tex === null) return null;
+      // UV-mapped diffuse lightmap, not an equirect environment.
+      tex.mapping = THREE.UVMapping;
+      tex.flipY = false;
+      tex.channel = 1;
+      tex.wrapS = THREE.ClampToEdgeWrapping;
+      tex.wrapT = THREE.ClampToEdgeWrapping;
+      tex.minFilter = THREE.LinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.generateMipmaps = false;
+      tex.needsUpdate = true;
+      return tex;
+    }
+
     try {
       const { HDRLoader } = await import('three/examples/jsm/loaders/HDRLoader.js');
       const loader = new HDRLoader();
@@ -320,7 +343,7 @@ export class MaterialLibrary {
       this.aoIntensity = specIntensity ?? 0.85;
     }
     if (manifest.lightmap !== undefined) {
-      this.light = await this.loadHdr(manifest.lightmap.path);
+      this.light = await this.loadLightmap(manifest.lightmap.path);
       this.lightIntensity = manifest.lightmap.intensity;
     }
 
