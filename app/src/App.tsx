@@ -7,7 +7,6 @@ import { loadResults, saveResults, type ResultsStore } from './game/results';
 import { modeFromQuery, parseQuery, replaceHash, routeHref, targetFromQuery, type AppQuery } from './game/router';
 import { clearSave, loadSave, SAVE_KEY } from './game/save';
 import { generateSeed } from './game/seed';
-import { migrateLegacyStorage } from './game/storageMigration';
 import { DEFAULT_SETTINGS, loadSettings, saveSettings, type Settings as SettingsState } from './game/settings';
 import {
   MAX_TABLES,
@@ -24,7 +23,7 @@ import {
   type TablesStore,
 } from './game/tables';
 import type { Route, StartMatchArgs } from './game/types';
-import { createWebBridge } from './platform/bridge';
+import { STORAGE_ERROR_EVENT, type PlatformBridge } from './platform/bridge';
 import { detectHardware } from './platform/hardware';
 import { About } from './ui/About';
 import { useControllerView, useHashRoute } from './ui/hooks';
@@ -57,7 +56,7 @@ function errorText(error: unknown): string {
 }
 
 /** Branded full-screen state for boot / fatal wasm errors / table setup. */
-function BootScreen({
+export function BootScreen({
   title,
   message,
   tone = 'loading',
@@ -111,16 +110,12 @@ function BootScreen({
  * App shell: hash routing (Lobby / Table / Profiles / Settings), wasm boot,
  * local profiles + named opponents, multi-table session + autosave, hardware
  * display, and the documented `?seed=`/`?fixture=` QA seams.
+ *
+ * The platform bridge is created before mount (main.tsx) so every store's
+ * initial synchronous read sees the already-loaded SQLite snapshot on Tauri
+ * or localStorage on the web.
  */
-export default function App() {
-  // The bridge is created once, above every store's initial state read. The
-  // one-time pre-rename migration runs here so loadProfiles/loadTables/
-  // loadResults/loadSettings/loadSave all see the current canonical keys.
-  const bridge = useMemo(() => {
-    const created = createWebBridge();
-    migrateLegacyStorage(created.storage);
-    return created;
-  }, []);
+export default function App({ bridge }: { bridge: PlatformBridge }) {
   const route: Route = useHashRoute();
   const query: AppQuery = useMemo(
     () => parseQuery(typeof window === 'undefined' ? '' : window.location.search),
@@ -152,6 +147,21 @@ export default function App() {
   const [storeNotice, setStoreNotice] = useState<string | null>(null);
   const [tableNotice, setTableNotice] = useState<string | null>(null);
   const autoStartGuard = useRef(false);
+
+  // A failed native SQLite write must be visible, not a silently lost change.
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return;
+    }
+    const handleStorageError = (event: Event) => {
+      const detail = event instanceof CustomEvent ? event.detail : 'unknown error';
+      setStoreNotice(
+        `Saving to the local database failed: ${String(detail)}. Recent changes may not persist.`,
+      );
+    };
+    window.addEventListener(STORAGE_ERROR_EVENT, handleStorageError);
+    return () => window.removeEventListener(STORAGE_ERROR_EVENT, handleStorageError);
+  }, []);
 
   // Latest-value refs for callbacks that run outside the render that produced them.
   useEffect(() => {

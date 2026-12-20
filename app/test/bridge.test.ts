@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createWebBridge } from '../src/platform/bridge';
+import { createPlatformBridge, isTauriRuntime } from '../src/platform';
 
 describe('web PlatformBridge', () => {
   it('exposes all capability adapters', () => {
@@ -25,5 +26,15 @@ describe('web PlatformBridge', () => {
     expect(bridge.haptics.supported).toBe(false);
     expect(() => bridge.haptics.vibrate(10)).not.toThrow();
     expect(bridge.haptics.vibrate(10)).toBe(false);
+  });
+});
+
+describe('platform bridge selection', () => {
+  it('keeps the localStorage-backed web bridge outside Tauri', async () => {
+    expect(isTauriRuntime()).toBe(false);
+    const bridge = await createPlatformBridge();
+    bridge.storage.set('tabula.settings.v1', '{"sound":true}');
+    expect(bridge.storage.get('tabula.settings.v1')).toBe('{"sound":true}');
+    expect(bridge.storage.available).toBe(false);
   });
 });

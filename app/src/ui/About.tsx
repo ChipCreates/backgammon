@@ -48,7 +48,7 @@ export function About({ activeProfileName }: AboutProps) {
                 What this is
               </h2>
               <p className="about-text">
-                Tabula is an offline, local-table backgammon game for the browser. Two people can share the device,
+                Tabula is an offline, local-table backgammon game for the web and desktop. Two people can share the device,
                 or one person can play the casual local computer. Games use the real <code>bg-core</code> rules
                 engine (via WebAssembly), rendered on a Three.js table with Blender-authored models, bakes and
                 photograph-based PBR materials.
@@ -76,8 +76,9 @@ export function About({ activeProfileName }: AboutProps) {
                   generated locally; there are no runtime font/icon/CDN fetches.
                 </li>
                 <li>
-                  <strong>Your data is yours.</strong> Everything is stored in this browser’s local storage and can be
-                  exported as a portable JSON backup or cleared from Settings → Your data.
+                  <strong>Your data is yours.</strong> Everything is stored locally on this device — in browser
+                  localStorage on the web, and in the app’s SQLite database on Linux — and can be exported as a
+                  portable JSON backup or cleared from Settings → Your data.
                 </li>
                 <li>
                   <strong>Honest labels.</strong> “Local leaderboards” are records of completed games on this device,
@@ -94,7 +95,7 @@ export function About({ activeProfileName }: AboutProps) {
                 What’s local
               </h2>
               <p className="about-text">
-                Names and results live in this browser profile. The storage keys use the <code>tabula.*</code> prefix:
+                Names and results live on this device. The storage keys use the <code>tabula.*</code> prefix:
               </p>
               <dl className="about-keys">
                 {STORE_KEYS.map((entry) => (
@@ -107,8 +108,8 @@ export function About({ activeProfileName }: AboutProps) {
               <p className="about-text about-text--small">
                 A legacy single-save key (<code>tabula.save.v1</code>) is read only to migrate an older saved match
                 into Local tables and is removed once migrated. Older pre-rename storage keys are migrated once to the
-                current <code>tabula.*</code> keys and removed. Export a backup before clearing browser data; clearing
-                site data in the browser removes everything.
+                current <code>tabula.*</code> keys and removed. Export a backup before clearing local data; removing
+                the app’s local data (or clearing site data on the web) removes everything.
               </p>
               <div className="about-links">
                 <a className="btn btn--primary btn--sm" href="#/settings">

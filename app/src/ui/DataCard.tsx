@@ -96,7 +96,7 @@ export function DataCard({ profiles, tables, results, settings, storage, onReloa
       setStatus(`Backup downloaded (${summaryText}).`);
     } catch {
       setStatus(null);
-      setImportError('The backup could not be created in this browser. No data was changed.');
+      setImportError('The backup could not be created on this device. No data was changed.');
     }
   };
 
@@ -149,7 +149,7 @@ export function DataCard({ profiles, tables, results, settings, storage, onReloa
       onReload();
     } catch {
       setPendingImport(null);
-      setImportError('The backup could not be written to this browser. No data was changed.');
+      setImportError('The backup could not be written on this device. No data was changed.');
     }
   };
 
@@ -170,7 +170,7 @@ export function DataCard({ profiles, tables, results, settings, storage, onReloa
             <h2 className="card-title" id="data-card-title">
               Your data
             </h2>
-            <p className="card-sub">Stored in this browser on this device. Nothing is uploaded.</p>
+            <p className="card-sub">Stored locally on this device. Nothing is uploaded.</p>
           </div>
         </div>
       </header>
@@ -308,7 +308,7 @@ export function DataCard({ profiles, tables, results, settings, storage, onReloa
             <>
               <p>
                 This permanently removes <strong>all</strong> local players and opponents, saved tables, leaderboard
-                results, settings and any legacy saved match from this browser.
+                results, settings and any legacy saved match from this device.
               </p>
               <p className="confirm-hint">
                 This cannot be undone. Export a backup first if you want to keep anything. The app reloads with the

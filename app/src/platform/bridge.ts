@@ -2,9 +2,12 @@
  * Platform capability seam.
  *
  * The UI talks to platform features only through this interface. The web
- * implementation lives here; native (Tauri/mobile) implementations are out of
- * scope for the scaffold and will slot in behind the same interface later.
+ * implementation lives here (localStorage); the Tauri implementation replaces
+ * only the storage adapter with SQLite and reuses the browser capabilities.
  */
+
+/** Fired when a background native write fails, so the UI can warn the user. */
+export const STORAGE_ERROR_EVENT = 'tabula:storage-error';
 
 export interface StorageAdapter {
   /** False when no persistent backing exists (e.g. node test env). */
@@ -12,6 +15,8 @@ export interface StorageAdapter {
   get(key: string): string | null;
   set(key: string, value: string): void;
   remove(key: string): void;
+  /** Resolve once queued writes have reached the backing store (async adapters). */
+  flush?(): Promise<void>;
 }
 
 export interface HapticsAdapter {
