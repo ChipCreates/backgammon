@@ -288,8 +288,45 @@ stores, and the native binary kept them across a restart. The window close
 request was then exercised over X11 and the app exited cleanly. A database
 created by the previous `storage_entries` schema was migrated to version 2 on
 first open. CI still builds only the debug shell (`cargo build -p bg-tauri`);
-release bundles are local for now. Android packaging and Android validation are
-separate tasks.
+release bundles are local for now. The Android release is covered next.
+
+## Android release (Tauri 2)
+
+The generated Android project lives in `app/src-tauri/gen/android` and targets
+`arm64-v8a` (Motorola Edge 2025 and ONN 7-inch tablet were the test devices).
+The Rust shell now exposes the mobile entry point and `staticlib`/`cdylib`
+crate types; CI still does not build Android.
+
+```bash
+just android-apk
+```
+
+This rebuilds wasm and the frontend, then runs
+`npm run tauri android build -- --apk --target aarch64`. Output:
+
+- `app/src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk`
+  (the `universal` folder name is Tauri’s; it contains only `arm64-v8a`)
+
+Build prerequisites are Rust 1.99.1 with the Android targets in
+`rust-toolchain.toml`, Node 24, JDK 17, Android SDK platform 37/build-tools,
+NDK 28.2.13676358, and a local release keystore. The keystore is **not** in the
+repository: `gen/android/keystore.properties` (gitignored) points at
+`<local-release-keystore>`; its password is in
+the sibling `<local-release-keystore-password>`. Back both up — updates must be
+signed with the same key. This is a local release key, not a Play Store upload
+key. The build signs the APK with that key (APK Signature Scheme v2).
+
+Android 15+ draws the WebView edge-to-edge. `MainActivity.kt` applies system-bar
+and display-cutout insets to the WebView with layout margins (WebView ignores
+padding for its content), keeps light system-bar icons for the always-dark UI,
+and sets the window background to `#0b0f0c`.
+
+Verified on 2026-12-20: APK installed and launched on a Motorola Edge 2025
+(Android 16) and an ONN 7-inch tablet running LineageOS 24 (Android 17,
+600×1024). Both rendered the 3D table. On-device checks covered opening a table,
+rolling, camera-angle changes, autosave, force-stop/relaunch persistence and
+`Open table` resume. The Lobby and table HUD fit both screens. No Android
+AAB/Play Store upload or non-arm64 ABIs were built.
 
 ## Match features
 
@@ -607,9 +644,10 @@ docs/                   rules, architecture, ADRs, 3D art direction/pipeline
   five-item top nav wraps on phones without horizontal overflow.
 - **Phase 1 scope boundary:** animated how-to-play tutorial, daily challenges,
   achievements, bonuses/power-ups (separate variant, not classic), stronger AI,
-  offline PWA and Android packaging remain deferred (the Linux native shell is
-  built; see Native Linux shell). The in-app Rules reference and About page are
-  not a substitute for the planned tutorial.
+  offline PWA and Play Store/AAB distribution remain deferred (Linux and arm64
+  Android native shells are built; see Native Linux shell and Android release).
+  The in-app Rules reference and About page are not a substitute for the planned
+  tutorial.
 - **Kinds of evidence:** see the final task report for screenshots, console
   audit output, glTF validation and E2E scripts. Visual quality and hardware
   claims are based on artifacts inspected/measured during the build; real-GPU
