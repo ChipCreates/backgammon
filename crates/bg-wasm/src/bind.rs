@@ -235,3 +235,41 @@ pub fn restore_match(snapshot_json: &str) -> Result<Match, JsValue> {
         .map(|inner| Match { inner })
         .map_err(js_err)
 }
+
+/// Evaluate a position for a bot level (higher is better).
+#[wasm_bindgen]
+pub fn bot_evaluate(position_json: &str, bot: &str, level: &str) -> Result<f64, JsValue> {
+    game::bot_evaluate(position_json, bot, level).map_err(js_err)
+}
+
+/// Pick a legal play for a bot (`PlayDto` JSON, or the string `null`).
+#[wasm_bindgen]
+pub fn bot_choose_play(
+    position_json: &str,
+    plays_json: &str,
+    bot: &str,
+    level: &str,
+) -> Result<String, JsValue> {
+    game::bot_choose_play(position_json, plays_json, bot, level).map_err(js_err)
+}
+
+/// Should the bot offer the doubling cube?
+#[wasm_bindgen]
+pub fn bot_should_offer_double(
+    position_json: &str,
+    bot: &str,
+    level: &str,
+) -> Result<bool, JsValue> {
+    game::bot_should_offer_double(position_json, bot, level).map_err(js_err)
+}
+
+/// Should the bot take a double to `doubled_value`? False means pass.
+#[wasm_bindgen]
+pub fn bot_should_take_double(
+    position_json: &str,
+    bot: &str,
+    level: &str,
+    doubled_value: u16,
+) -> Result<bool, JsValue> {
+    game::bot_should_take_double(position_json, bot, level, doubled_value).map_err(js_err)
+}

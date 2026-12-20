@@ -176,9 +176,10 @@ export function About({ activeProfileName }: AboutProps) {
                   exercised here. The adaptive path itself runs only on a hardware-classified WebGL context.
                 </li>
                 <li>
-                  <strong>Computer opponent:</strong> a casual local heuristic using the engine’s legal plays with a
-                  simple pip/blot evaluation. It is not the planned strong/neural AI, never offers a double, and answers
-                  doubles with a simple pip-count rule.
+                  <strong>Computer opponent:</strong> three local levels. Easy is the original pip/blot heuristic and
+                  never offers a double; Medium and Hard use the engine evaluator (Hard also looks at the opponent’s
+                  likely next roll) and a heuristic cube policy. It is not a neural network or a strong AI; Hard is
+                  bounded to a short search.
                 </li>
                 <li>
                   <strong>Rules scope:</strong> match play supports the Crawford rule (on by default) and an optional

@@ -570,6 +570,22 @@ describe('QA fixtures (?fixture= seam) with the real engine', () => {
     c.dispose();
   });
 
+  it('stores the bot difficulty through save/restore', () => {
+    const c = TableController.create({ mode: 'computer', target: 5, seed: SEED, botLevel: 'hard' });
+    expect(c.getView().botLevel).toBe('hard');
+    expect(c.toSave(DEFAULT_SETTINGS).extras.botLevel).toBe('hard');
+    const save = sanitizeSave(c.toSave(DEFAULT_SETTINGS));
+    expect(save).not.toBeNull();
+    const restored = TableController.restore(save as NonNullable<typeof save>);
+    expect(restored.getView().botLevel).toBe('hard');
+    c.dispose();
+    restored.dispose();
+
+    const legacy = TableController.create({ mode: 'computer', target: 5, seed: SEED });
+    expect(legacy.getView().botLevel).toBe('easy');
+    legacy.dispose();
+  });
+
   it('Jacoby counts a cube-at-1 backgammon as a single game', () => {
     const c = TableController.create({
       mode: 'hotseat',

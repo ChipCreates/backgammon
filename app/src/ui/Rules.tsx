@@ -305,9 +305,9 @@ export function Rules({ activeProfileName }: RulesProps) {
                   Everything stays in this browser.
                 </li>
                 <li>
-                  <strong>Casual computer.</strong> The local computer uses engine-legal moves and a simple pip-count
-                  heuristic; it never offers a double and answers doubles with a simple pip-count rule. It is not a
-                  strong or neural AI.
+                  <strong>Local computer.</strong> Three levels: Easy uses the original pip/blot heuristic and never
+                  offers a double; Medium and Hard use the engine evaluator (Hard also looks at the opponent’s next
+                  roll) and a heuristic cube policy. It is not a neural or strong AI, and Hard is a bounded search.
                 </li>
                 <li>
                   <strong>Leaderboards.</strong> Local records count completed, non-fixture games only. QA fixture

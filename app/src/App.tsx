@@ -418,6 +418,7 @@ export default function App({ bridge }: { bridge: PlatformBridge }) {
           seed,
           crawford: args.crawford,
           jacoby: args.jacoby,
+          botLevel: args.botLevel,
           fixture: query.fixture,
           whiteName: args.whiteName,
           blackName: args.blackName,

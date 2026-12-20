@@ -38,11 +38,14 @@
 
 use serde::{Deserialize, Serialize};
 
-use bg_core::{GameOptions, MatchOptions, Phase};
+use bg_core::{
+    choose_bot_play, evaluate_position, should_offer_double, should_take_double, BotLevel,
+    GameOptions, MatchOptions, Phase,
+};
 
 use crate::dto::{
     DiceRemainingDto, GameResultDto, MatchDto, MatchOutcomeDto, MoveDto, OpeningRollDto, PhaseDto,
-    PhaseKindDto, PlayDto, PositionDto,
+    PhaseKindDto, PlayDto, PlayerDto, PositionDto,
 };
 
 /// Save-format version. Present from day one (Phase 6) so later snapshots
@@ -568,6 +571,80 @@ fn verify_state(game: &bg_core::Game, recorded: &GameStateDto) -> Result<(), Fac
     Ok(())
 }
 
+fn parse_bot(text: &str) -> Result<PlayerDto, FacadeError> {
+    match text {
+        "white" => Ok(PlayerDto::White),
+        "black" => Ok(PlayerDto::Black),
+        other => Err(err(format!("bot must be white/black, got {other:?}"))),
+    }
+}
+
+fn parse_level(text: &str) -> Result<BotLevel, FacadeError> {
+    BotLevel::parse(text).ok_or_else(|| err(format!("unknown bot level {text:?}")))
+}
+
+fn parse_position(position_json: &str) -> Result<bg_core::Position, FacadeError> {
+    let dto: PositionDto = from_json(position_json, "position")?;
+    let pos = dto.to_core();
+    pos.validate()
+        .map_err(|e| err(format!("invalid position: {e:?}")))?;
+    Ok(pos)
+}
+
+/// Evaluate a position for `bot` at the given level (higher is better).
+pub fn bot_evaluate(position_json: &str, bot: &str, level: &str) -> Result<f64, FacadeError> {
+    let pos = parse_position(position_json)?;
+    let player = parse_bot(bot)?.to_core();
+    Ok(evaluate_position(&pos, player, parse_level(level)?))
+}
+
+/// Pick one maximal legal play for `bot` from the `PlayDto[]` JSON. Returns
+/// `null` when there is no non-empty play.
+pub fn bot_choose_play(
+    position_json: &str,
+    plays_json: &str,
+    bot: &str,
+    level: &str,
+) -> Result<String, FacadeError> {
+    let pos = parse_position(position_json)?;
+    let player = parse_bot(bot)?.to_core();
+    let level = parse_level(level)?;
+    let plays: Vec<PlayDto> = from_json(plays_json, "plays")?;
+    let core_plays: Vec<bg_core::Play> = plays.iter().map(PlayDto::to_core).collect();
+    match choose_bot_play(&pos, &core_plays, player, level) {
+        Some(play) => to_json(&PlayDto::from_core(&play)),
+        None => Ok("null".to_owned()),
+    }
+}
+
+/// Should the bot offer the cube now? (Caller still checks game legality.)
+pub fn bot_should_offer_double(
+    position_json: &str,
+    bot: &str,
+    level: &str,
+) -> Result<bool, FacadeError> {
+    let pos = parse_position(position_json)?;
+    let player = parse_bot(bot)?.to_core();
+    Ok(should_offer_double(&pos, player, parse_level(level)?))
+}
+
+/// Should the bot take a double to `doubled_value`? False means pass.
+pub fn bot_should_take_double(
+    position_json: &str,
+    bot: &str,
+    level: &str,
+    doubled_value: u16,
+) -> Result<bool, FacadeError> {
+    let pos = parse_position(position_json)?;
+    let player = parse_bot(bot)?.to_core();
+    Ok(should_take_double(
+        &pos,
+        player,
+        parse_level(level)?,
+        doubled_value,
+    ))
+}
+
 /// Match play across games (rules.md §8): first to `target` points. The
 /// match owns scores; a finished game yields a result the match applies.
 pub struct Match {
@@ -662,10 +739,9 @@ pub fn restore_match(snapshot_json: &str) -> Result<Match, FacadeError> {
 mod tests {
     use super::*;
     use crate::dto::PlayerDto;
-    use bg_core::Position;
 
     fn initial_position_json() -> String {
-        to_json(&PositionDto::from_core(&Position::initial())).unwrap()
+        to_json(&PositionDto::from_core(&bg_core::Position::initial())).unwrap()
     }
 
     fn phase_kind(game: &Game) -> PhaseKindDto {
@@ -1049,6 +1125,26 @@ mod save_tests {
         bad["version"] = serde_json::json!(SAVE_VERSION);
         bad["target"] = serde_json::json!(0);
         assert!(restore_match(&serde_json::to_string(&bad).unwrap()).is_err());
+    }
+
+    #[test]
+    fn bot_cube_and_play_helpers() {
+        let pos = to_json(&PositionDto::from_core(&bg_core::Position::initial())).unwrap();
+        let plays = {
+            let g = create_game("7").unwrap();
+            let mut g = g;
+            g.roll_opening().unwrap();
+            g.legal_plays().unwrap()
+        };
+        assert!(bot_evaluate(&pos, "white", "medium").unwrap().is_finite());
+        assert!(bot_choose_play(&pos, &plays, "white", "medium")
+            .unwrap()
+            .starts_with('{'));
+        assert!(bot_choose_play(&pos, "[]", "white", "easy").unwrap() == "null");
+        assert!(bot_choose_play(&pos, &plays, "nobody", "medium").is_err());
+        assert!(bot_evaluate(&pos, "white", "grandmaster").is_err());
+        assert!(!bot_should_offer_double(&pos, "white", "easy").unwrap());
+        assert!(bot_should_take_double(&pos, "white", "hard", 2).is_ok());
     }
 
     #[test]

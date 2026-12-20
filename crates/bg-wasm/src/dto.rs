@@ -114,6 +114,13 @@ impl PlayDto {
             moves: p.moves.iter().map(MoveDto::from_core).collect(),
         }
     }
+
+    #[must_use]
+    pub fn to_core(&self) -> Play {
+        Play {
+            moves: self.moves.iter().map(|m| m.to_core()).collect(),
+        }
+    }
 }
 
 /// The doubling cube.

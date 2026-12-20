@@ -2,7 +2,7 @@
 
 **Backgammon, beautifully rendered, entirely yours.**
 
-Tabula is an offline backgammon game with a photoreal 3D board. Play a friend on the same device, or take on a casual computer opponent. There are no accounts, no servers and no tracking. Your profiles, saved matches and results stay on your device.
+Tabula is an offline backgammon game with a photoreal 3D board. Play a friend on the same device, or take on a local computer opponent. There are no accounts, no servers and no tracking. Your profiles, saved matches and results stay on your device.
 
 [**Play in your browser**](https://chipcreates.github.io/backgammon/) · [How to play](#how-to-play) · [Install and build](INSTALL.md)
 
@@ -59,9 +59,17 @@ A normal win is worth 1 point. If your opponent hasn't borne off a single checke
 
 ### The doubling cube
 
-Before rolling, the player whose turn it is may offer a double. The opponent either accepts, and the stakes double, or declines and forfeits the game at its current value. After accepting, the cube's owner is the only one who can redouble. The cube is capped at 64. The computer opponent never offers a double, but it will answer yours.
+Before rolling, the player whose turn it is may offer a double. The opponent either accepts, and the stakes double, or declines and forfeits the game at its current value. After accepting, the cube's owner is the only one who can redouble. The cube is capped at 64. The computer opponent has three levels: Easy uses the original pip/blot heuristic and never offers; Medium and Hard use the engine evaluator and a heuristic cube policy (Hard also looks at the opponent’s next roll).
 
 Match play uses the **Crawford rule** by default: the first game after a player reaches one point short of the match target is played without the cube. The optional **Jacoby rule** (off by default) counts gammons and backgammons as a single game until the cube has been turned. Both options are chosen per table in the Lobby.
+
+### Computer levels
+
+- **Easy** — the original pip/blot heuristic; it never offers a double and answers doubles with a simple pip-count rule.
+- **Medium** — the engine evaluator plus a heuristic cube policy.
+- **Hard** — the same evaluator with a bounded 2-ply expectimax over the opponent's next roll, plus the cube policy.
+
+A deterministic bench (`cargo run -p bg-core --example bot_matches --release -- 30 5`) over 30 fixed seeds (60 five-point matches per pairing, both colours, engine-level Easy) measured: Medium beat Easy **60.0%**; Hard beat Medium **68.3%**; Hard beat Easy **80.0%**. These are bounded heuristics, not a neural network or a claim of expert strength. Hard's search is synchronous but measured at about 6 ms median / 9.5 ms max per decision in the wasm Node build.
 
 ### Controls
 
@@ -82,7 +90,7 @@ Undo restores the exact position, remaining dice, cube and score. The move list 
 Tabula is deliberately a small, honest game. The current build has:
 
 - no accounts, online play, money play or ELO ratings
-- a casual computer opponent that plays by simple heuristics, not a strong AI
+- a local computer with three bounded levels (Easy, Medium, Hard) — not a neural network or a strong AI
 - no tutorial animations, daily challenges or achievements yet
 
 ## Get it

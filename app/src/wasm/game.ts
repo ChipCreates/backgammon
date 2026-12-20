@@ -11,12 +11,17 @@
 import init, {
   Game,
   Match,
+  bot_choose_play,
+  bot_evaluate,
+  bot_should_offer_double,
+  bot_should_take_double,
   create_game_with_options,
   create_game_from_position_with_options,
   create_match_with_options,
   restore_game,
   restore_match,
 } from '../../../crates/bg-wasm/pkg/bg_wasm.js';
+import type { BotDifficulty, Move, Player, Position } from '../game/types';
 
 export type WasmGame = Game;
 export type WasmMatch = Match;
@@ -79,6 +84,38 @@ export function gameFromSnapshot(snapshot: string): WasmGame {
 /** Rebuild a match from its `snapshot()` JSON. */
 export function matchFromSnapshot(snapshot: string): WasmMatch {
   return restore_match(snapshot);
+}
+
+/** Engine evaluator (higher is better for `bot`). Used by hints and tests. */
+export function evaluatePosition(position: Position, bot: Player, level: BotDifficulty): number {
+  return bot_evaluate(JSON.stringify(position), bot, level);
+}
+
+/** Engine move search for Medium/Hard; returns the chosen maximal play. */
+export function chooseBotPlayWithWasm(
+  position: Position,
+  plays: readonly (readonly Move[])[],
+  bot: Player,
+  level: BotDifficulty,
+): Move[] | null {
+  const encoded = plays.map((moves) => ({ moves }));
+  const result = bot_choose_play(JSON.stringify(position), JSON.stringify(encoded), bot, level);
+  if (result === 'null') return null;
+  const parsed = JSON.parse(result) as { moves: Move[] };
+  return parsed.moves;
+}
+
+export function botShouldOfferDouble(position: Position, bot: Player, level: BotDifficulty): boolean {
+  return bot_should_offer_double(JSON.stringify(position), bot, level);
+}
+
+export function botShouldTakeDouble(
+  position: Position,
+  bot: Player,
+  level: BotDifficulty,
+  doubledValue: number,
+): boolean {
+  return bot_should_take_double(JSON.stringify(position), bot, level, doubledValue);
 }
 
 /** wasm-bindgen throws plain strings; normalize to an Error for the UI. */

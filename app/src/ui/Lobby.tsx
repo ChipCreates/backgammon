@@ -18,7 +18,7 @@ import {
   type TableRecord,
   type TablesStore,
 } from '../game/tables';
-import type { GameMode, StartMatchArgs } from '../game/types';
+import type { BotDifficulty, GameMode, StartMatchArgs } from '../game/types';
 import type { HardwareProfile } from '../platform/hardware';
 import { BoardArt } from './BoardArt';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -91,6 +91,7 @@ export function Lobby({
   const [mode, setMode] = useState<GameMode>(() => modeFromQuery(query));
   const [crawford, setCrawford] = useState(true);
   const [jacoby, setJacoby] = useState(false);
+  const [botLevel, setBotLevel] = useState<BotDifficulty>('easy');
   const [player2Id, setPlayer2Id] = useState<string>(() => {
     const first = player2Options(profiles)[0];
     return first !== undefined ? first.id : 'guest';
@@ -131,7 +132,8 @@ export function Lobby({
   }, [otherProfiles, player2Id]);
 
   const targetLabel = useMemo(() => `Match to ${target}`, [target]);
-  const modeLabel = mode === 'computer' ? 'vs casual computer' : 'two players, one device';
+  const levelLabel: Record<BotDifficulty, string> = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
+  const modeLabel = mode === 'computer' ? `vs ${levelLabel[botLevel]} computer` : 'two players, one device';
 
   const handleStart = () => {
     const secondProfile =
@@ -143,6 +145,7 @@ export function Lobby({
       mode,
       crawford,
       jacoby,
+      botLevel,
       whiteName,
       blackName,
       whiteProfileId: whiteProfile.id,
@@ -229,29 +232,50 @@ export function Lobby({
                   </div>
 
                   {mode === 'computer' ? (
-                    <div className="field">
-                      <span className="field-label" id="opponent-label">
-                        Computer opponent
-                      </span>
-                      <div className="select-row">
-                        <select
-                          className="select"
-                          data-testid="opponent-select"
-                          aria-labelledby="opponent-label"
-                          value={opponent.id}
-                          onChange={(event) => onSetActiveOpponent(event.target.value)}
-                        >
-                          {profiles.opponents.map((item) => (
-                            <option key={item.id} value={item.id}>
-                              {item.name}
-                            </option>
-                          ))}
-                        </select>
-                        <a className="field-link" href="#/profiles" data-testid="manage-opponents">
-                          Manage opponents
-                        </a>
+                    <>
+                      <div className="field">
+                        <span className="field-label" id="opponent-label">
+                          Computer opponent
+                        </span>
+                        <div className="select-row">
+                          <select
+                            className="select"
+                            data-testid="opponent-select"
+                            aria-labelledby="opponent-label"
+                            value={opponent.id}
+                            onChange={(event) => onSetActiveOpponent(event.target.value)}
+                          >
+                            {profiles.opponents.map((item) => (
+                              <option key={item.id} value={item.id}>
+                                {item.name}
+                              </option>
+                            ))}
+                          </select>
+                          <a className="field-link" href="#/profiles" data-testid="manage-opponents">
+                            Manage opponents
+                          </a>
+                        </div>
                       </div>
-                    </div>
+                      <div className="field">
+                        <span className="field-label" id="bot-level-label">
+                          Computer level
+                        </span>
+                        <div className="segmented segmented--compact" role="group" aria-labelledby="bot-level-label">
+                          {(['easy', 'medium', 'hard'] as const).map((level) => (
+                            <button
+                              key={level}
+                              type="button"
+                              className={`segmented-btn${botLevel === level ? ' is-active' : ''}`}
+                              aria-pressed={botLevel === level}
+                              data-testid={`bot-level-${level}`}
+                              onClick={() => setBotLevel(level)}
+                            >
+                              {levelLabel[level]}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </>
                   ) : (
                     <div className="field">
                       <span className="field-label" id="player2-label">
@@ -328,7 +352,7 @@ export function Lobby({
 
                 <p className="hero-hint">
                   {mode === 'computer'
-                    ? `${whiteName} plays ivory against ${blackName}, a casual local computer. It rolls, moves and answers doubles with a simple pip-count rule — not the planned strong AI.`
+                    ? `${whiteName} plays ivory against ${blackName}, a local ${levelLabel[botLevel]} computer. Easy uses the original pip/blot heuristic; Medium/Hard use the engine evaluator, with Hard also looking at the opponent's next roll.`
                     : `${whiteName} plays ivory and ${blackName} plays ebony. Take turns at this table; moves are checked by the real rules engine.`}
                 </p>
 

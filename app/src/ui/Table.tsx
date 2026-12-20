@@ -44,12 +44,14 @@ interface TopbarProps {
   fixtureLabel: string | null;
   crawfordGame: boolean;
   jacoby: boolean;
+  botLevel: string;
   onCamera: () => void;
   onSound: () => void;
 }
 
-function Topbar({ variant, camera, sound, mode, target, gameNumber, fixtureLabel, crawfordGame, jacoby, onCamera, onSound }: TopbarProps) {
-  const modeLabel = mode === 'computer' ? 'Casual computer' : 'Two players';
+function Topbar({ variant, camera, sound, mode, target, gameNumber, fixtureLabel, crawfordGame, jacoby, botLevel, onCamera, onSound }: TopbarProps) {
+  const levelLabel = botLevel.charAt(0).toUpperCase() + botLevel.slice(1);
+  const modeLabel = mode === 'computer' ? `${levelLabel} computer` : 'Two players';
   return (
     <header className={`table-topbar table-topbar--${variant}`}>
       <div className="table-topbar-left">
@@ -221,6 +223,8 @@ export function Table({ controller, view, settings, onSettingsChange, onNavigate
           playSfx('pass', sound);
         } else if (action === 'accept') {
           playSfx('accept', sound);
+        } else if (action === 'offer') {
+          playSfx('cube', sound);
         } else if (action === 'decline') {
           playSfx('decline', sound);
         }
@@ -565,6 +569,7 @@ export function Table({ controller, view, settings, onSettingsChange, onNavigate
             fixtureLabel={fixtureLabel}
             crawfordGame={view.crawfordGame === true}
             jacoby={view.match.jacoby === true}
+            botLevel={view.botLevel ?? 'easy'}
             onCamera={handleCamera}
             onSound={handleToggleSound}
           />
@@ -642,6 +647,7 @@ export function Table({ controller, view, settings, onSettingsChange, onNavigate
           fixtureLabel={fixtureLabel}
           crawfordGame={view.crawfordGame === true}
           jacoby={view.match.jacoby === true}
+          botLevel={view.botLevel ?? 'easy'}
           onCamera={handleCamera}
           onSound={handleToggleSound}
         />
@@ -693,6 +699,7 @@ export function Table({ controller, view, settings, onSettingsChange, onNavigate
           fixtureLabel={fixtureLabel}
           crawfordGame={view.crawfordGame === true}
           jacoby={view.match.jacoby === true}
+          botLevel={view.botLevel ?? 'easy'}
           onCamera={handleCamera}
           onSound={handleToggleSound}
         />

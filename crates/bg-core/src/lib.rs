@@ -19,6 +19,7 @@
 //! - Gameplay randomness uses [`rng`], never `rand`'s default algorithms.
 #![forbid(unsafe_code)]
 
+pub mod bot;
 pub mod dice;
 pub mod game;
 pub mod generate;
@@ -29,6 +30,11 @@ pub mod rng;
 pub mod score;
 
 pub use dice::{is_double, roll_die, roll_pair};
+
+pub use bot::{
+    choose_play as choose_bot_play, evaluate as evaluate_position, should_offer_double,
+    should_take_double, BotLevel,
+};
 
 pub use game::{
     double_allowed, resolve_opening, Game, GameOptions, GameResult, Match, MatchOptions,

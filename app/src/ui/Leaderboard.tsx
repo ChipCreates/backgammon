@@ -69,7 +69,7 @@ function LeaderRowItem({
       <div className="lb-who">
         <span className="lb-name">{row.name}</span>
         <span className="lb-sub">
-          {kind === 'player' ? 'Local player' : 'Casual computer'}
+          {kind === 'player' ? 'Local player' : 'Computer'}
           {row.currentStreak > 1 ? ` · ${row.currentStreak}-game streak` : ''}
         </span>
       </div>
@@ -171,7 +171,7 @@ export function Leaderboard({ results, profiles, activeProfileName }: Leaderboar
                 No completed games yet
               </h2>
               <p className="lb-empty-text">
-                Finish a local game — two players or the casual computer — and it will appear here. Saved tables,
+                Finish a local game — two players or the local computer — and it will appear here. Saved tables,
                 leaderboards and recent results live on this device and survive terminating a table.
               </p>
               <div className="lb-empty-actions">

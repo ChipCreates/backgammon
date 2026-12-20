@@ -4,14 +4,14 @@ import { isDecimalU64 } from './seed';
 import type { Move, Player, Position } from './types';
 
 /**
- * A deliberately modest, fully local "casual computer".
- *
- * It never claims to be the planned strong AI: it plans with the engine's
- * `legal_plays()` (so every move is engine-legal), scores the resulting
- * position with a simple pip + blot heuristic, and adds a tiny deterministic
- * jitter from the match seed. It never offers a double; its replies to a
- * double are a simple pip-count rule. Everything here is deterministic for a
- * given (seed, position) so undo/redo and reloads behave the same.
+ * The original "Easy" local computer (also retained for deterministic UI
+ * tests). It plans with the engine's legal_plays() (so every move is
+ * engine-legal), scores the resulting position with a simple pip + blot
+ * heuristic, and adds a tiny deterministic jitter from the match seed. Easy
+ * never offers a double; its replies to a double are a simple pip-count rule.
+ * Medium and Hard live in bg-core/bot.rs and are exposed through bg-wasm.
+ * Everything here is deterministic for a given (seed, position) so undo/redo
+ * and reloads behave the same.
  */
 
 const U64_MASK = (1n << 64n) - 1n;

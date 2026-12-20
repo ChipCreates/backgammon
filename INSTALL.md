@@ -153,7 +153,7 @@ Testing aids:
 
 - `?seed=20261219&match=7#/table` starts a deterministic match. The seed is a decimal `u64`, and game N is seeded as `splitmix64(base, N)`.
 - `?fixture=endgame-single`, `endgame-backgammon` or `bar-entry` start from a legal near-end position. Fixtures are labelled in the UI, and they never count toward leaderboards.
-- `?mode=computer` picks the casual bot.
+- `?mode=computer` picks the local computer (Easy; choose Medium or Hard in the Lobby).
 
 ### Repository map
 

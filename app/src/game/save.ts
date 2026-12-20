@@ -5,7 +5,7 @@ import { DEFAULT_WHITE_NAME, defaultBlackName, sanitizeStoredName } from './name
 import { isGameOverReason, sanitizeHistory, type HistoryRecord } from './history';
 import { sanitizeSettings, type Settings } from './settings';
 import { isDecimalU64 } from './seed';
-import type { GameMode, GameOverReason } from './types';
+import type { BotDifficulty, GameMode, GameOverReason } from './types';
 
 export const SAVE_KEY = 'tabula.save.v1';
 export const SAVE_VERSION = 1 as const;
@@ -36,6 +36,8 @@ export interface SaveExtras {
   whiteProfileId: string | null;
   blackProfileId: string | null;
   blackBotId: string | null;
+  /** Computer strength; old saves omit it and restore as Easy. */
+  botLevel?: BotDifficulty;
 }
 
 export interface SaveFile {
@@ -120,6 +122,9 @@ export function sanitizeSave(raw: unknown): SaveFile | null {
       whiteName: sanitizeStoredName(extrasRaw.whiteName, DEFAULT_WHITE_NAME),
       blackName: sanitizeStoredName(extrasRaw.blackName, defaultBlackName(mode)),
       ...sanitizeTableIdentity(extrasRaw, mode),
+      ...(extrasRaw.botLevel === 'medium' || extrasRaw.botLevel === 'hard'
+        ? { botLevel: extrasRaw.botLevel }
+        : {}),
     },
   };
 }

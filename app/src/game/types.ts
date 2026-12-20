@@ -78,6 +78,9 @@ export interface MatchOutcome {
 
 export type GameMode = 'hotseat' | 'computer';
 
+/** Bot strength per table: Easy is the original TS heuristic. */
+export type BotDifficulty = 'easy' | 'medium' | 'hard';
+
 export type CameraPreset = 'iso' | 'top' | 'low';
 
 export type GameOverReason = 'bearoff' | 'decline';
@@ -110,6 +113,8 @@ export interface TableIdentity {
 export interface StartMatchArgs extends TableIdentity {
   target: number;
   mode: GameMode;
+  /** Computer opponent strength (default easy). */
+  botLevel?: BotDifficulty;
   /** Match rules (Crawford defaults on, Jacoby defaults off). */
   crawford?: boolean;
   jacoby?: boolean;

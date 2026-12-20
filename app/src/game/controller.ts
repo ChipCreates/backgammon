@@ -1,4 +1,7 @@
 import {
+  botShouldOfferDouble,
+  botShouldTakeDouble,
+  chooseBotPlayWithWasm,
   gameFromPosition,
   gameFromSnapshot,
   matchFromSnapshot,
@@ -18,6 +21,7 @@ import { SAVE_VERSION, type SaveExtras, type SaveFile } from './save';
 import { seedForGame } from './seed';
 import type { Settings } from './settings';
 import type {
+  BotDifficulty,
   GameMode,
   GameOverReason,
   GameResult,
@@ -33,7 +37,7 @@ import type {
 /** Who initiated an action: the human at this device, or the local bot. */
 export type Actor = 'player' | 'bot';
 
-export type BotAction = 'roll' | 'move' | 'pass' | 'accept' | 'decline';
+export type BotAction = 'roll' | 'move' | 'pass' | 'offer' | 'accept' | 'decline';
 
 /** Undo history is bounded; each entry is a pair of op-log snapshots. */
 const MAX_UNDO = 80;
@@ -79,6 +83,8 @@ export interface TableView {
   blackBotId: string | null;
   /** True while this game is the Crawford game (cube disabled). */
   crawfordGame?: boolean;
+  /** Computer strength for this table. */
+  botLevel?: BotDifficulty;
 }
 
 interface UndoEntry {
@@ -105,6 +111,8 @@ export interface CreateOptions {
   crawford?: boolean;
   /** Optional Jacoby scoring rule (default false). */
   jacoby?: boolean;
+  /** Computer strength (default easy). */
+  botLevel?: BotDifficulty;
   /** Optional QA fixture id: every game starts from that near-end position. */
   fixture?: string | null;
   /**
@@ -167,6 +175,7 @@ export class TableController {
   private readonly whiteProfileId: string | null;
   private readonly blackProfileId: string | null;
   private readonly blackBotId: string | null;
+  private readonly botLevel: BotDifficulty;
   private seedCursor: number;
   private gameNumber: number;
   private turnNo: number;
@@ -191,6 +200,7 @@ export class TableController {
     whiteProfileId: string | null;
     blackProfileId: string | null;
     blackBotId: string | null;
+    botLevel?: BotDifficulty;
     seedCursor: number;
     gameNumber: number;
     turnNo: number;
@@ -211,6 +221,7 @@ export class TableController {
     this.whiteProfileId = args.whiteProfileId;
     this.blackProfileId = args.blackProfileId;
     this.blackBotId = args.blackBotId;
+    this.botLevel = args.botLevel ?? 'easy';
     this.seedCursor = args.seedCursor;
     this.gameNumber = args.gameNumber;
     this.turnNo = args.turnNo;
@@ -230,6 +241,7 @@ export class TableController {
     const target = Math.max(1, Math.floor(options.target));
     const crawford = options.crawford ?? true;
     const jacoby = options.jacoby ?? false;
+    const botLevel = options.botLevel ?? 'easy';
     const match = newMatch(target, { crawford, jacoby });
     const seed = seedForGame(options.seed, 0);
     const fixture = parseFixture(options.fixture ?? null);
@@ -255,6 +267,7 @@ export class TableController {
       whiteProfileId: identity.whiteProfileId,
       blackProfileId: identity.blackProfileId,
       blackBotId: identity.blackBotId,
+      botLevel,
       seedCursor: 1,
       gameNumber: 1,
       turnNo: 0,
@@ -300,6 +313,7 @@ export class TableController {
         whiteProfileId: save.extras.whiteProfileId,
         blackProfileId: save.extras.blackProfileId,
         blackBotId: save.extras.blackBotId,
+        botLevel: save.extras.botLevel ?? 'easy',
         seedCursor: Math.max(1, save.extras.seedCursor),
         gameNumber: Math.max(1, save.extras.gameNumber),
         turnNo: Math.max(save.extras.turnNo, maxTurnNo),
@@ -410,6 +424,7 @@ export class TableController {
       blackProfileId: this.blackProfileId,
       blackBotId: this.blackBotId,
       crawfordGame: this.game.crawford(),
+      botLevel: this.botLevel,
     };
   }
 
@@ -700,11 +715,9 @@ export class TableController {
       return;
     }
     const offerer = this.readPosition().to_move;
-    if (this.mode === 'computer' && offerer === 'black') {
-      return; // the casual computer never offers a double
-    }
-    if (this.mode === 'computer' && actor !== 'player') {
-      return;
+    if (this.mode === 'computer') {
+      // The human acts only for white; Medium/Hard may offer for black.
+      if (actor === 'bot' ? offerer !== 'black' : offerer !== 'white') return;
     }
     this.mutate(actor, () => {
       this.game.offer_double();
@@ -832,8 +845,11 @@ export class TableController {
 
     if (phase.kind === 'cubeoffered' && position.to_move === 'white') {
       const doubled = position.cube.value * 2;
-      const decision = chooseBotDoubleResponse(position, bot, doubled);
-      if (decision === 'accept') {
+      const accept =
+        this.botLevel === 'easy'
+          ? chooseBotDoubleResponse(position, bot, doubled) === 'accept'
+          : botShouldTakeDouble(position, bot, this.botLevel, doubled);
+      if (accept) {
         this.acceptDouble('bot');
         return 'accept';
       }
@@ -845,6 +861,12 @@ export class TableController {
       return null;
     }
     if (phase.kind === 'preroll') {
+      // Medium/Hard can offer before rolling; Easy keeps the original
+      // never-offers behaviour.
+      if (this.botLevel !== 'easy' && this.game.can_offer_double() && botShouldOfferDouble(position, bot, this.botLevel)) {
+        this.offerDouble('bot');
+        return 'offer';
+      }
       this.roll('bot');
       return 'roll';
     }
@@ -855,7 +877,10 @@ export class TableController {
         return 'pass';
       }
       const plays = this.readLegalPlays();
-      const play = chooseBotPlay(plays, position, bot, this.seedBase, this.moveCount * 97 + this.turnNo * 13 + 1);
+      const play =
+        this.botLevel === 'easy'
+          ? chooseBotPlay(plays, position, bot, this.seedBase, this.moveCount * 97 + this.turnNo * 13 + 1)
+          : chooseBotPlayWithWasm(position, plays, bot, this.botLevel);
       const first = play !== null && play.length > 0 ? play[0] : legal[0];
       return this.move(first, 'bot') ? 'move' : null;
     }
@@ -880,6 +905,7 @@ export class TableController {
       whiteProfileId: this.whiteProfileId,
       blackProfileId: this.blackProfileId,
       blackBotId: this.blackBotId,
+      botLevel: this.botLevel,
     };
     return {
       version: SAVE_VERSION,
