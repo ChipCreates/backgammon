@@ -52,8 +52,8 @@ do not claim otherwise.
 
 ## Quick start (web)
 
-Prerequisites: Node 24, npm, Rust 1.99.1, `wasm-pack` (for the engine wasm
-package), Python 3 with Pillow/numpy (asset pipeline + glTF validator only).
+Prerequisites: Node 24, npm, Rust 1.99.1 and `wasm-pack` (for the engine wasm
+package).
 
 ```bash
 # 1. Build the wasm game facade (gitignored build output)
@@ -66,6 +66,21 @@ npm run dev -- --host 127.0.0.1 --port 5174
 ```
 
 Open <http://127.0.0.1:5174>.
+
+The installable web PWA is deployed from `master` to
+<https://chipcreates.github.io/backgammon/>. To build the PWA bundle locally:
+
+```bash
+wasm-pack build crates/bg-wasm --target web
+cd app && npm ci
+npm run build:pwa      # base /backgammon/, manifest + precaching service worker
+npm run preview:pwa    # serve at http://localhost:4173/backgammon/
+```
+
+The PWA build is separate from the default native-shell build: `npm run build`
+keeps the relative base required by Tauri. The service worker precaches the app
+shell, wasm, fonts, icons and the full 3D asset set so the PWA loads offline
+after the first visit.
 
 Useful URLs during review:
 
@@ -212,7 +227,7 @@ GPU FPS remains unmeasured).
   engine is tested against. Both are in-app references; the engine's test corpus
   pins the same rules.
 - **Current scope:** this build does not add the animated tutorial, daily
-  challenges, achievements, bonuses/power-ups, stronger AI or an offline PWA.
+  challenges, achievements, bonuses/power-ups or stronger AI.
   Results recording begins with this build; a saved game-over table is counted
   when it is opened (earlier games in a match that already ended cannot be
   reconstructed from a single snapshot).

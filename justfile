@@ -54,6 +54,10 @@ web-test:
 web-build:
 	cd app && npm run build
 
+## Build the installable web PWA (base /backgammon/; manifest + precaching SW).
+pwa-build: wasm web-install
+	cd app && npm run build:pwa
+
 ## --- Shell -------------------------------------------------------------------
 
 ## Requires web-build first: Tauri embeds frontendDist at compile time.
