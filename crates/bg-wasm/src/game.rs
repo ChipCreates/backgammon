@@ -128,6 +128,26 @@ pub struct SaveDto {
     pub jacoby: bool,
 }
 
+/// One frame of a finished game's operation-log replay.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct ReplayFrameDto {
+    pub label: String,
+    pub position: PositionDto,
+    pub phase: PhaseDto,
+    pub result: Option<GameResultDto>,
+}
+
+impl ReplayFrameDto {
+    fn from_game(game: &bg_core::Game, label: impl Into<String>) -> Self {
+        ReplayFrameDto {
+            label: label.into(),
+            position: PositionDto::from_core(&game.position()),
+            phase: PhaseDto::from_core(game.phase()),
+            result: game.result().map(|r| GameResultDto::from_core(&r)),
+        }
+    }
+}
+
 /// The match save: score and target are plain data (no RNG continuity).
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub struct MatchSaveDto {
@@ -645,6 +665,64 @@ pub fn bot_should_take_double(
     ))
 }
 
+fn replay_label(op: &OpDto) -> String {
+    match op {
+        OpDto::OpeningRolled => "Opening roll".to_owned(),
+        OpDto::Rolled => "Roll".to_owned(),
+        OpDto::DoubleOffered => "Double offered".to_owned(),
+        OpDto::DoubleAccepted => "Double accepted".to_owned(),
+        OpDto::DoubleDeclined => "Double declined".to_owned(),
+        OpDto::TurnPassed => "No legal move — passed".to_owned(),
+        OpDto::MoveApplied { m } => {
+            let from = match m.from {
+                crate::dto::LocationDto::Point { point } => point.to_string(),
+                crate::dto::LocationDto::Bar => "bar".to_owned(),
+                crate::dto::LocationDto::Off => "off".to_owned(),
+            };
+            let to = match m.to {
+                crate::dto::LocationDto::Point { point } => point.to_string(),
+                crate::dto::LocationDto::Bar => "bar".to_owned(),
+                crate::dto::LocationDto::Off => "off".to_owned(),
+            };
+            format!("Move {from}/{to} ({})", m.die)
+        }
+    }
+}
+
+/// Replay a finished game's operation log, returning `ReplayFrameDto[]` JSON:
+/// the starting frame followed by one frame per logged operation. The final
+/// state is verified against the snapshot exactly like `restore_game`.
+pub fn replay_frames(snapshot_json: &str) -> Result<String, FacadeError> {
+    let save: SaveDto = from_json(snapshot_json, "snapshot")?;
+    if save.version != SAVE_VERSION {
+        return Err(err(format!(
+            "unsupported snapshot version {} (this build reads {SAVE_VERSION})",
+            save.version
+        )));
+    }
+    let seed_u64 = parse_seed(&save.seed)?;
+    let options = GameOptions {
+        crawford: save.crawford,
+        jacoby: save.jacoby,
+    };
+    let mut inner = match &save.start {
+        StartDto::New => bg_core::Game::new_with_options(seed_u64, options),
+        StartDto::Position { position } => {
+            let core = position.to_core();
+            core.validate()
+                .map_err(|e| err(format!("invalid saved position: {e:?}")))?;
+            bg_core::Game::with_position_with_options(core, seed_u64, options)
+        }
+    };
+    let mut frames = vec![ReplayFrameDto::from_game(&inner, "Start")];
+    for op in &save.ops {
+        replay_op(&mut inner, op)?;
+        frames.push(ReplayFrameDto::from_game(&inner, replay_label(op)));
+    }
+    verify_state(&inner, &save.state)?;
+    to_json(&frames)
+}
+
 /// Match play across games (rules.md §8): first to `target` points. The
 /// match owns scores; a finished game yields a result the match applies.
 pub struct Match {
@@ -1125,6 +1203,27 @@ mod save_tests {
         bad["version"] = serde_json::json!(SAVE_VERSION);
         bad["target"] = serde_json::json!(0);
         assert!(restore_match(&serde_json::to_string(&bad).unwrap()).is_err());
+    }
+
+    #[test]
+    fn replay_frames_follow_the_operation_log() {
+        let mut g = create_game("7").unwrap();
+        g.roll_opening().unwrap();
+        let plays: Vec<serde_json::Value> =
+            serde_json::from_str(&g.legal_plays().unwrap()).unwrap();
+        let first =
+            serde_json::from_str::<MoveDto>(&serde_json::to_string(&plays[0]["moves"][0]).unwrap())
+                .unwrap();
+        g.apply_move(&serde_json::to_string(&first).unwrap())
+            .unwrap();
+        let snap = g.snapshot().unwrap();
+        let frames_json = replay_frames(&snap).unwrap();
+        let frames: Vec<ReplayFrameDto> = serde_json::from_str(&frames_json).unwrap();
+        assert_eq!(frames.len(), 3); // start + opening roll + one move
+        assert_eq!(frames[0].label, "Start");
+        assert_eq!(frames[1].label, "Opening roll");
+        let final_position: PositionDto = serde_json::from_str(&g.position().unwrap()).unwrap();
+        assert_eq!(frames.last().unwrap().position, final_position);
     }
 
     #[test]

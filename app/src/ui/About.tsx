@@ -192,6 +192,10 @@ export function About({ activeProfileName }: AboutProps) {
                   locally with Web Audio after the first gesture; no audio files or network requests are used.
                 </li>
                 <li>
+                  <strong>Replay:</strong> a finished game can be replayed from its operation log with step and scrub
+                  controls. Replay is read-only and never changes results or leaderboards.
+                </li>
+                <li>
                   <strong>Hints &amp; move review:</strong> the optional Hint button uses the Hard engine evaluator
                   without changing the game or results; after a game, completed turns are compared with the engine’s
                   preferred play and drops of 8+ evaluation points are flagged as blunders in the move review and

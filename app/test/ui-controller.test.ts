@@ -598,6 +598,19 @@ describe('QA fixtures (?fixture= seam) with the real engine', () => {
     c.dispose();
   });
 
+  it('replays a finished game from its operation log', () => {
+    const c = TableController.create({ mode: 'hotseat', target: 7, seed: SEED, fixture: 'endgame-single' });
+    c.roll();
+    const offMove = c.getView().legalMoves.find((m) => m.to.kind === 'off') as Move;
+    expect(c.move(offMove)).toBe(true);
+    const frames = c.replay();
+    expect(frames.length).toBeGreaterThan(2);
+    expect(frames[0]?.label).toBe('Start');
+    expect(frames[frames.length - 1]?.position.off[0]).toBe(15);
+    expect(frames[frames.length - 1]?.result?.winner).toBe('white');
+    c.dispose();
+  });
+
   it('stores the bot difficulty through save/restore', () => {
     const c = TableController.create({ mode: 'computer', target: 5, seed: SEED, botLevel: 'hard' });
     expect(c.getView().botLevel).toBe('hard');

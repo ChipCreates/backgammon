@@ -8,6 +8,7 @@ import {
   matchFromSnapshot,
   newGame,
   newMatch,
+  replayGame,
   wasmErrorMessage,
   type WasmGame,
   type WasmMatch,
@@ -33,6 +34,7 @@ import type {
   Phase,
   Player,
   Position,
+  ReplayFrame,
   TurnReview,
 } from './types';
 
@@ -587,6 +589,12 @@ export class TableController {
       current = applyMoveToPosition(current, move);
     }
     return tokens.join(' ');
+  }
+
+  /** Replay the finished game's operation log, starting with the initial frame. */
+  replay(): ReplayFrame[] {
+    if (this.readPhase().kind !== 'gameover') return [];
+    return replayGame(this.game.snapshot());
   }
 
   /** Best play for the current turn (engine Hard), without changing state. */

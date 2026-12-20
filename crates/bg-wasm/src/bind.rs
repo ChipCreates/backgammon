@@ -228,6 +228,12 @@ impl Match {
     }
 }
 
+/// Replay a finished game's operation log as `ReplayFrameDto[]` JSON.
+#[wasm_bindgen]
+pub fn replay_game(snapshot_json: &str) -> Result<String, JsValue> {
+    game::replay_frames(snapshot_json).map_err(js_err)
+}
+
 /// Rebuild a match from a snapshot (`MatchSaveDto` JSON).
 #[wasm_bindgen]
 pub fn restore_match(snapshot_json: &str) -> Result<Match, JsValue> {

@@ -5688,3 +5688,89 @@ kbd {
     animation: none;
   }
 }
+
+/* --- Finished-game replay -------------------------------------------- */
+.replay-backdrop {
+  z-index: 95;
+}
+
+.replay-dialog {
+  width: min(880px, 100%);
+  padding: 20px 22px 18px;
+  text-align: left;
+  border-radius: 22px;
+  border-color: rgba(141, 214, 165, 0.28);
+  background: linear-gradient(180deg, #242b25 0%, #151a16 100%);
+  box-shadow:
+    0 40px 80px -30px rgba(0, 0, 0, 0.95),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  animation: popIn 200ms var(--ease-out);
+}
+
+.replay-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 10px;
+}
+
+.replay-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 24px;
+  line-height: 1.15;
+}
+
+.replay-stage {
+  position: relative;
+  height: min(56vh, 470px);
+  min-height: 260px;
+  overflow: hidden;
+  border: 1px solid var(--outline-variant);
+  border-radius: 14px;
+  background: #0c100d;
+}
+
+.replay-label {
+  margin: 10px 0 8px;
+  font-size: 12px;
+  color: var(--on-surface-variant);
+}
+
+.replay-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.replay-range {
+  flex: 1;
+  min-width: 80px;
+  accent-color: var(--primary);
+}
+
+@media (max-width: 560px) {
+  .replay-dialog {
+    padding: 16px 14px 14px;
+  }
+
+  .replay-title {
+    font-size: 21px;
+  }
+
+  .replay-stage {
+    height: 46vh;
+    min-height: 220px;
+  }
+
+  .replay-controls {
+    gap: 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .replay-dialog {
+    animation: none;
+  }
+}

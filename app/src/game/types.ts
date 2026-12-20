@@ -58,6 +58,15 @@ export interface OpeningRoll {
   dice: [number, number];
 }
 
+/** One frame of a finished game's operation-log replay. */
+export interface ReplayFrame {
+  label: string;
+  position: Position;
+  phase: Phase;
+  dice: [number, number] | null;
+  result: GameResult | null;
+}
+
 export interface MatchScore {
   score: [number, number];
   target: number;

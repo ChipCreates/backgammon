@@ -4,7 +4,7 @@ import type { TableController, TableView } from '../game/controller';
 import { getFixture } from '../game/fixtures';
 import { isHit, sameLocation } from '../game/notation';
 import { CAMERA_LABELS, type Settings as SettingsState } from '../game/settings';
-import type { CameraPreset, Location, Move, Route } from '../game/types';
+import type { CameraPreset, Location, Move, ReplayFrame, Route } from '../game/types';
 import { wasmErrorMessage } from '../wasm/game';
 import { DiceReadout } from './Dice';
 import { Icon } from './Icon';
@@ -16,6 +16,7 @@ import { GameOverOverlay } from './table/GameOverOverlay';
 import { HistoryList } from './table/HistoryList';
 import { MovesPanel } from './table/MovesPanel';
 import { PlayerCard } from './table/PlayerCard';
+import { ReplayOverlay } from './table/ReplayOverlay';
 import { offMovesFor, primaryActionFor, statusTextFor } from './table/tableUi';
 import type { AdaptiveQualityState } from '../platform/adaptiveQuality';
 
@@ -118,6 +119,7 @@ export function Table({ controller, view, settings, onSettingsChange, onNavigate
   const [boardReady, setBoardReady] = useState(false);
   const [boardError, setBoardError] = useState<string | null>(null);
   const [hint, setHint] = useState<string | null>(null);
+  const [replayFrames, setReplayFrames] = useState<ReplayFrame[] | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [dismissedGameOverKey, setDismissedGameOverKey] = useState<string | null>(null);
 
@@ -371,6 +373,15 @@ export function Table({ controller, view, settings, onSettingsChange, onNavigate
     setMovesOpen(false);
   }, []);
 
+  const handleReplay = useCallback(() => {
+    try {
+      const frames = controller.replay();
+      if (frames.length > 0) setReplayFrames(frames);
+    } catch (error) {
+      reportError(error);
+    }
+  }, [controller, reportError]);
+
   const handleReview = useCallback(() => {
     if (gameOverKey !== null) {
       setDismissedGameOverKey(gameOverKey);
@@ -575,9 +586,21 @@ export function Table({ controller, view, settings, onSettingsChange, onNavigate
       mode={mode}
       onNextGame={handleNextGame}
       onReview={handleReview}
+      onReplay={handleReplay}
       onLobby={handleLobby}
     />
   ) : null;
+
+  const replayOverlay =
+    replayFrames !== null ? (
+      <ReplayOverlay
+        frames={replayFrames}
+        onClose={() => setReplayFrames(null)}
+        shadows={settings.shadows}
+        toneMapping={settings.toneMapping}
+        reduceMotion={reduceMotion}
+      />
+    ) : null;
 
   // ------------------------------------------------------------ Desktop
   if (breakpoint === 'desktop') {
@@ -655,6 +678,7 @@ export function Table({ controller, view, settings, onSettingsChange, onNavigate
         </aside>
 
         {overlay}
+        {replayOverlay}
       </div>
     );
   }
@@ -708,6 +732,7 @@ export function Table({ controller, view, settings, onSettingsChange, onNavigate
           </div>
         </footer>
         {overlay}
+        {replayOverlay}
       </div>
     );
   }
@@ -769,6 +794,7 @@ export function Table({ controller, view, settings, onSettingsChange, onNavigate
         </footer>
       </div>
       {overlay}
+      {replayOverlay}
     </div>
   );
 }

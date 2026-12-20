@@ -305,6 +305,10 @@ export function Rules({ activeProfileName }: RulesProps) {
                   Everything stays in this browser.
                 </li>
                 <li>
+                  <strong>Replay.</strong> A finished game can be replayed read-only from its operation log with step and
+                  scrub controls; replay never changes the result.
+                </li>
+                <li>
                   <strong>Tutorial.</strong> A skippable six-step tour opens on first launch and can be reopened from the
                   Lobby. Its practice drills use labelled fixture positions; they never count toward leaderboards.
                 </li>

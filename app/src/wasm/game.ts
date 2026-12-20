@@ -18,10 +18,11 @@ import init, {
   create_game_with_options,
   create_game_from_position_with_options,
   create_match_with_options,
+  replay_game,
   restore_game,
   restore_match,
 } from '../../../crates/bg-wasm/pkg/bg_wasm.js';
-import type { BotDifficulty, Move, Player, Position } from '../game/types';
+import type { BotDifficulty, GameResult, Move, Phase, Player, Position, ReplayFrame } from '../game/types';
 
 export type WasmGame = Game;
 export type WasmMatch = Match;
@@ -116,6 +117,24 @@ export function botShouldTakeDouble(
   doubledValue: number,
 ): boolean {
   return bot_should_take_double(JSON.stringify(position), bot, level, doubledValue);
+}
+
+/** Replay a finished game's operation log. Frames include the starting position. */
+export function replayGame(snapshot: string): ReplayFrame[] {
+  type RawFrame = { label: string; position: Position; phase: Phase; result: GameResult | null };
+  const raw = JSON.parse(replay_game(snapshot)) as RawFrame[];
+  return raw.map((frame) => ({
+    label: frame.label,
+    position: frame.position,
+    phase: frame.phase,
+    dice:
+      frame.phase.kind === 'moving' &&
+      Array.isArray(frame.phase.dice_remaining) &&
+      frame.phase.dice_remaining.length >= 2
+        ? [frame.phase.dice_remaining[0] ?? 0, frame.phase.dice_remaining[1] ?? 0]
+        : null,
+    result: frame.result,
+  }));
 }
 
 /** wasm-bindgen throws plain strings; normalize to an Error for the UI. */

@@ -10,6 +10,7 @@ interface GameOverOverlayProps {
   mode: GameMode;
   onNextGame: () => void;
   onReview: () => void;
+  onReplay: () => void;
   onLobby: () => void;
 }
 
@@ -38,7 +39,7 @@ function TallySide({
  * `data-testid="next-game"` (label "Next game" or, after a finished match,
  * "New match"). "Review board" dismisses the overlay without changing state.
  */
-export function GameOverOverlay({ view, mode, onNextGame, onReview, onLobby }: GameOverOverlayProps) {
+export function GameOverOverlay({ view, mode, onNextGame, onReview, onReplay, onLobby }: GameOverOverlayProps) {
   const nextRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -135,6 +136,10 @@ export function GameOverOverlay({ view, mode, onNextGame, onReview, onLobby }: G
           >
             <Icon name={view.matchOver ? 'refresh' : 'arrowRight'} size={18} />
             {view.matchOver ? 'New match' : 'Next game'}
+          </button>
+          <button type="button" className="btn btn--secondary btn--lg" data-testid="game-over-replay" onClick={onReplay}>
+            <Icon name="play" size={18} />
+            Replay
           </button>
           <button type="button" className="btn btn--secondary btn--lg" data-testid="game-over-review" onClick={onReview}>
             Review board

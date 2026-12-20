@@ -75,6 +75,10 @@ Match play uses the **Crawford rule** by default: the first game after a player 
 
 A deterministic bench (`cargo run -p bg-core --example bot_matches --release -- 30 5`) over 30 fixed seeds (60 five-point matches per pairing, both colours, engine-level Easy) measured: Medium beat Easy **60.0%**; Hard beat Medium **68.3%**; Hard beat Easy **80.0%**. These are bounded heuristics, not a neural network or a claim of expert strength. Hard's search is synchronous but measured at about 6 ms median / 9.5 ms max per decision in the wasm Node build.
 
+### Replay a finished game
+
+When a game ends, **Replay** rebuilds every position from the engine’s operation log. Previous/Next, the slider or the arrow keys step through the game; each frame is labelled with the logged action (opening roll, roll, moves, cube decisions, passes). Replay is read-only and never changes the result or leaderboard.
+
 ### Motion and sound
 
 Checker moves slide across the table; a hit to the bar and a re-entry from the bar use a higher arc, and the cube, dice and camera presets animate too. Settings → **Reduce motion** (or the system `prefers-reduced-motion` preference) snaps all of these while keeping render-on-demand behaviour. Sounds are synthesized locally with Web Audio after your first tap; no audio files are downloaded.
