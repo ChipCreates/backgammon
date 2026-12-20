@@ -5,7 +5,7 @@ set shell := ["bash", "-eu", "-c"]
 default: check
 
 ## Full verification in CI order (deps -> frontend -> rust -> hygiene -> shell).
-check: wasm wasm-node web-install web-build fmt lint test web-typecheck web-lint web-test audit tree-dup tree-core shell-build webgl-install webgl-smoke
+check: wasm wasm-node web-install web-build fmt lint test web-typecheck web-lint web-test audit tree-dup tree-core assets-check shell-build webgl-install webgl-smoke
 
 ## --- Rust layers -----------------------------------------------------------
 
@@ -72,7 +72,7 @@ shell-bundle: wasm web-build
 ## --- Android ---------------------------------------------------------------
 
 ## Signed arm64-v8a release APK. Needs the Android SDK/NDK, JDK 17 and the
-## gitignored gen/android/keystore.properties (see README, Android release).
+## gitignored gen/android/keystore.properties (see INSTALL.md, Android).
 android-apk: wasm web-build
 	cd app && npm run tauri android build -- --apk --target aarch64
 
